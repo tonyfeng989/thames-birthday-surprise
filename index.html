@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>泰晤士河畔的小家 · 生日惊喜</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<canvas id="scene"></canvas>
+<!-- 电影感暗角/色调层：只压画面四角，不影响任何 UI 点击 -->
+<div id="grade"></div>
+<div id="protocol-notice" class="hidden">当前是本地文件模式，若画面变黑或贴图缺失，请双击项目里的“启动网站.command”。</div>
+
+<!-- 顶部信息栏 -->
+<div id="hud" class="hidden">
+  <div class="hud-left">
+    <div class="hud-title">🏡 泰晤士河畔的小家</div>
+    <div class="hud-sub">和 <span id="hud-name">宝贝</span> 一起度过的一天</div>
+  </div>
+  <div class="hud-right">
+    <button id="homeBtn" class="pill-btn" title="回到客厅">🏠 客厅</button>
+    <button id="riverBtn" class="pill-btn" title="去泰晤士河边">🌊 河边</button>
+    <button id="showBtn" class="pill-btn show-btn" title="泰晤士河生日烟花与无人机表演">🎆 生日秀</button>
+    <button id="musicBtn" class="pill-btn" title="切换音乐">🔊 音乐</button>
+  </div>
+</div>
+
+<!-- 操作提示 -->
+<div id="controls-tip" class="hidden">
+  <span><b>WASD</b> 走动 · <b>拖拽鼠标</b> 转视角 · <b>滚轮</b> 缩放</span>
+  <span><b>Q/R</b> 转镜头 · <b>单击物件</b> 或 <b>E</b> 互动</span>
+  <span>屋后有法式门，可走到河边散步、上码头 🌊</span>
+  <span>街上遇到英国明星，点击可聊天合影 📸</span>
+</div>
+
+<!-- 互动提示 -->
+<div id="prompt" class="hidden"></div>
+
+<!-- 轻提示 -->
+<div id="toast"></div>
+
+<!-- NPC 对话气泡 -->
+<div id="bubble" class="hidden"></div>
+
+<!-- 移动端摇杆 -->
+<div id="mobile-controls" class="hidden">
+  <div class="dpad">
+    <button data-key="w" class="dpad-up">▲</button>
+    <button data-key="a" class="dpad-left">◀</button>
+    <button data-key="s" class="dpad-down">▼</button>
+    <button data-key="d" class="dpad-right">▶</button>
+  </div>
+  <button id="mobileInteract" class="interact-btn">互动 ✨</button>
+</div>
+
+<!-- 欢迎页 -->
+<div id="start-screen">
+  <div class="start-card">
+    <div class="hearts-deco">💗 🏡 💗</div>
+    <div class="start-badge">A LITTLE SURPRISE FOR YOU</div>
+    <h1>泰晤士河畔的小家</h1>
+    <p class="start-desc">推开门，小昊正在屋里等你。<br />今天，整套房子都由小昊来打理。</p>
+    <div class="form-row">
+      <input id="herName" type="text" maxlength="12" placeholder="她的名字 / 昵称" value="宝贝" />
+      <input id="hisName" type="text" maxlength="12" placeholder="他的名字 / 昵称" value="小昊" />
+    </div>
+    <textarea id="wishText" maxlength="120" rows="2" placeholder="想对她说的话…">愿你的每一天，都像今天这样被爱包围。生日快乐！</textarea>
+    <button id="startBtn" class="start-btn">推门进去 →</button>
+    <div class="start-foot">🎧 建议戴上耳机 · 点击画面中的物件即可互动</div>
+  </div>
+</div>
+
+<!-- 礼物惊喜弹层 -->
+<div id="gift-overlay" class="hidden">
+  <div class="gift-card">
+    <div class="gift-sparkle">✨ 🎁 ✨</div>
+    <h1>生日快乐，<span id="gift-name">宝贝</span>！</h1>
+    <p id="gift-wish">愿你的每一天，都像今天这样被爱包围。生日快乐！</p>
+    <p class="gift-sign">—— 永远爱你的 <span id="gift-from">小昊</span></p>
+    <button id="gift-close" class="start-btn small">再逛逛我们的小家</button>
+  </div>
+</div>
+
+<!-- 家里的合影相册 -->
+<div id="album-overlay" class="hidden">
+  <div class="album-card">
+    <div class="album-tape">💗</div>
+    <img src="photos/couple.jpg" alt="我们的合影" />
+    <div class="album-caption">我们的故事 · 从这一天开始</div>
+    <button id="album-close" class="start-btn small">收好照片</button>
+  </div>
+</div>
+
+<!-- 合影闪卡 -->
+<div id="photo-overlay" class="hidden">
+  <div class="photo-frame">
+    <div class="photo-flash">📸</div>
+    <img id="photo-img" class="photo-img" alt="AI 生成的合影" />
+    <div class="photo-title">伦敦 · 泰晤士河畔</div>
+    <div class="photo-with">与 <span id="photo-name">明星</span> 的合影</div>
+    <div class="photo-stamp">THAMES · LONDON</div>
+  </div>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/materials.js"></script>
+<script src="js/people.js"></script>
+<script src="js/couple-photo.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sky-show.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+.DS_Store
+*.log
+preview*.png
+main.js
+js/face-photos.js
+photos/face-her.png
+photos/face-him.png
