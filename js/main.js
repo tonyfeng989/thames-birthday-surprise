@@ -496,7 +496,9 @@
     if (H.floor) H.floor.visible = !upstairs;
     if (H.upperFloor) H.upperFloor.visible = upstairs;
     if (H.npc) H.npc.visible = !upstairs;
-    if (H.innerWalls) H.innerWalls.visible = !inside;
+    // 正门外视角不显示室内隔墙边缘，避免门洞里出现横竖灰杆。
+    if (H.innerWalls) H.innerWalls.visible = !inside && zone !== 'front';
+    if (H.backEntrance) H.backEntrance.visible = zone !== 'front';
 
     // 只有跨区域时重置默认机位；用户拖拽/缩放后设置会一直保留。
     // 关键：方向键是相对镜头的，若跨区域瞬间把 yaw 从 π 翻到 0，
@@ -932,7 +934,7 @@
       scene.add(fill);
     });
     H.fireLight = new THREE.PointLight(0xff8a3d, 0, 6);
-    H.fireLight.position.set(-0.2, 0.7, 2.5);
+    H.fireLight.position.set(-5.65, 0.7, 2.0);
     scene.add(H.fireLight);
 
     H.buildWorld(scene);

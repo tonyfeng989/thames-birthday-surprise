@@ -1,7 +1,5 @@
-/* 人物建模：真实照片脸贴图 + 写实人体比例/服装 + 带关节的自然动作
-   脸部用 data URI 照片贴在弧面脸壳上（MeshBasicMaterial, toneMapped:false），
-   色彩与真人一致、不受灯光影响；身体用曲面躯干/四肢 + PBR 布料 + 服装结构，
-   头身比按真人比例重做，避免「照片脸 + 卡通身体」的割裂感。 */
+/* 人物建模：AI 身份保留头像 + 写实人体比例/服装 + 带关节的自然动作。
+   主角头像由真人参考照生成，再贴合到弧形头壳；侧后方用同色头发体积补足深度。 */
 (function () {
   'use strict';
   var H = window.HOUSE;
@@ -127,21 +125,34 @@
     return g;
   }
 
-  // ---------- 照片脸 ----------
+  // ---------- AI 身份保留头像：透明 PNG 贴合弧形头壳 ----------
   function buildPhotoFace(face, o) {
     var tex = faceTexture(o.facePhoto);
     if (!tex) { buildGeoFace(face, o); return; }
-    part(face, skullGeometry(0.335, o.faceProfile), skinMat(o.skin), 0, 0, 0, true);
+    // 小一圈的内层头壳只负责侧面体积，不能从透明头像边缘露成“头顶圆盘”。
+    part(face, skullGeometry(0.275, o.faceProfile), skinMat(o.skin), 0, -0.015, -0.025, true);
     var mat = new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, depthWrite: false,
+      map: tex, transparent: true, alphaTest: 0.025, depthWrite: true,
       side: THREE.FrontSide, toneMapped: false, opacity: 1
     });
-    var shell = part(face, curvedFace(0.60, 0.66, 0.16), mat, 0, 0.015, 0.335, false);
+    var shell = part(face, curvedFace(o.avatarW || 0.66, o.avatarH || 0.70, 0.105), mat, 0, 0.018, 0.337, false);
     shell.renderOrder = 2;
     [-1, 1].forEach(function (s) {
       sph(face, 0.062, skinMat(o.skin), s * 0.315, -0.02, -0.02, 12, false);
     });
     face.userData.photoShell = shell;
+  }
+
+  function buildAvatarHairDepth(head, o) {
+    var hm = plain(o.hair || 0x241d1b, 0.94);
+    var back = sph(head, 0.345, hm, 0, 0.05, -0.12, 24, true);
+    back.scale.set(o.bobHair ? 1.02 : 1.0, o.bobHair ? 1.08 : 0.88, 1.02);
+    if (o.bobHair) {
+      [-1, 1].forEach(function (s) {
+        var side = sph(head, 0.135, hm, s * 0.285, -0.24, -0.10, 14, true);
+        side.scale.set(0.92, 2.25, 0.86);
+      });
+    }
   }
 
   // ---------- 照片特征驱动的模拟人生式 3D 几何脸 ----------
@@ -441,7 +452,8 @@
     head.add(face);
     if (o.facePhoto) buildPhotoFace(face, o);
     else buildGeoFace(face, o);
-    buildHair(head, o);
+    if (o.avatarFace) buildAvatarHairDepth(head, o);
+    else buildHair(head, o);
 
     contactShadow(root);
 
@@ -628,6 +640,7 @@
     return H.createPerson({
       skin: 0xebba9d, brow: 0x4a3128, eye: 0x3a2a22,
       hair: 0x241d1b, hairHi: 0x2f2622, bobHair: true,
+      facePhoto: 'photos/avatar-her-ai.png', avatarFace: true, avatarW: 0.78, avatarH: 0.80,
       // 按参考照片提取：柔和圆椭圆脸、较宽颧部、杏眼、圆鼻尖、丰满微嘟唇。
       faceW: 0.99, faceH: 1.01, faceD: 0.98,
       faceProfile: {
@@ -646,6 +659,7 @@
   H.createBoy = function () {
     return H.createPerson({
       skin: 0xe3ae8f, brow: 0x2f2723, eye: 0x2d2522, hair: 0x211d1b,
+      facePhoto: 'photos/avatar-him-ai.png', avatarFace: true, avatarW: 0.76, avatarH: 0.80,
       // 按参考照片提取：较宽的软方脸、厚直眉、窄长眼、宽鼻和自然中性唇。
       faceW: 1.05, faceH: 0.99, faceD: 1.01,
       faceProfile: {

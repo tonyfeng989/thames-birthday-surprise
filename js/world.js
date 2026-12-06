@@ -193,16 +193,17 @@
     windowAt(H.outside, 4.4, 1.9, -5.18, Math.PI, 1.6, 1.55);
     bowWindow(H.outside, -4.6, 5.3);
 
-    // 后门：法式落地玻璃门，门轴在洞边、向河岸一侧敞开，门板不再插进砖墙
-    wood(H.outside, 0.15, 3.20, 0.30, -1.72, 1.60, -5.12);
-    wood(H.outside, 0.15, 3.20, 0.30, 1.72, 1.60, -5.12);
-    wood(H.outside, 3.58, 0.15, 0.30, 0, 3.12, -5.12);
+    // 后门单独成组：从正门朝里看时隐藏，避免前后两套门框重叠成“灰色杆子”。
+    H.backEntrance = new THREE.Group(); H.outside.add(H.backEntrance);
+    wood(H.backEntrance, 0.15, 3.20, 0.30, -1.72, 1.60, -5.12);
+    wood(H.backEntrance, 0.15, 3.20, 0.30, 1.72, 1.60, -5.12);
+    wood(H.backEntrance, 3.58, 0.15, 0.30, 0, 3.12, -5.12);
     H.backDoors = [];
     [-1, 1].forEach(function (s) {
       var hinge = new THREE.Group();
       hinge.position.set(s * 1.66, 0.17, -5.12);  // 下沿抬离后门台阶
       hinge.rotation.y = 0;
-      H.outside.add(hinge);
+      H.backEntrance.add(hinge);
       var leaf = new THREE.Group();
       leaf.position.x = -s * 0.79;
       hinge.add(leaf);
@@ -218,7 +219,7 @@
       });
       H.backDoors.push({ hinge: hinge, openAngle: -s * 1.30 });
     });
-    marble(H.outside, 3.8, 0.16, 0.85, 0, 0.08, -5.55, { noShadow: true });
+    marble(H.backEntrance, 3.8, 0.16, 0.85, 0, 0.08, -5.55, { noShadow: true });
 
     // 二层：石腰带 + 红砖墙 + 推拉窗 + 法式小阳台（挂在屋顶组，室内视角自动隐藏）
     var up = new THREE.Group(); up.position.y = 3.0; H.roof.add(up);
@@ -396,7 +397,10 @@
     revealJamb('z', 4.80, 0, 2.6, 2.6, 1.3, WALL);
 
     // 通长踢脚线、护墙压条、顶角线
-    [['z', -4.80, -7, 7], ['z', 4.80, -7, 7], ['x', -6.80, -5, 5], ['x', 6.80, -5, 5]].forEach(function (w) {
+    // 正门和后门洞范围必须断开；旧版通长线脚横穿门洞，看起来像几根悬空杆。
+    [['z', -4.80, -7, -1.75], ['z', -4.80, 1.75, 7],
+     ['z', 4.80, -7, -1.30], ['z', 4.80, 1.30, 7],
+     ['x', -6.80, -5, 5], ['x', 6.80, -5, 5]].forEach(function (w) {
       trimLine(w[0], w[1], w[2], w[3], 0.14, 0.1, 0.2, WOODTRIM);
       trimLine(w[0], w[1], w[2], w[3], 1.02, 0.07, 0.09, WOODTRIM);
       trimLine(w[0], w[1], w[2], w[3], 3.24, 0.14, 0.14, 0xfbf6ec);
@@ -435,8 +439,8 @@
     framedArt(-2.5, 2.2, -4.79, 0, 0.9, 0.72, 0x8fa5a8);
     framedArt(2.5, 2.2, -4.79, 0, 0.9, 0.72, 0xc0a48c);
     framedArt(-2.45, 2.2, 4.79, Math.PI, 0.9, 0.72, 0x9d8fa8);
-    // 壁炉上方一面圆镜（贴在前墙内侧，避开厨房吊柜）
-    var mirror = new THREE.Group(); mirror.position.set(-0.2, 2.35, 4.79); mirror.rotation.y = Math.PI; H.floor.add(mirror);
+    // 圆镜移到客厅一侧，不再正对大门悬在人物头后。
+    var mirror = new THREE.Group(); mirror.position.set(-2.35, 2.35, 4.79); mirror.rotation.y = Math.PI; H.floor.add(mirror);
     var mr = H.cyl(mirror, 0.46, 0.46, 0.05, BRASS, 0, 0, 0, 28, { noShadow: true });
     mr.rotation.x = Math.PI / 2;
     var mg = H.cyl(mirror, 0.4, 0.4, 0.055, 0xb9ced2, 0, 0, 0.03, 28, {
@@ -524,9 +528,8 @@
       H.showToast(H.state.tvOn ? '放着你最爱的电影 🎬' : '电视关了');
     }, new THREE.Vector3(-5.4, 0, 4.2), 2.1);
 
-    // 壁炉：中央烟囱墙，前后双面炉膛（一侧朝客厅、一侧朝餐厨），
-    // 这是英式老宅的典型做法；镜头从客厅方向看过去正好是主炉膛。
-    var fp = new THREE.Group(); fp.position.set(-0.42, 0, 2.5); H.floor.add(fp);
+    // 壁炉移到客厅左侧墙边；旧位置正对大门，外看像门洞里残留的灰色杆架。
+    var fp = new THREE.Group(); fp.position.set(-6.25, 0, 2.0); fp.rotation.y = Math.PI / 2; H.floor.add(fp);
     var fireplaceBody = tex(fp, 1.02, 2.5, 1.7, 'plaster', 0, 1.25, 0, 2.2, 0xded2bd, 0.92);
     // 四角竖向石线脚、基座、壁炉架腰线
     [[-0.49, -0.83], [-0.49, 0.83], [0.49, -0.83], [0.49, 0.83]].forEach(function (c) {
@@ -579,12 +582,12 @@
       H.cone(H.fireplaceFire, 0.13, 0.44, 0xff7a3c, 0.14, 0.44, fz);
     });
     H.fireplaceFire.visible = false;
-    H.obstacle(-0.42, 2.5, 1.02, 1.7, 'furniture');
+    H.obstacle(-6.25, 2.0, 1.7, 1.02, 'furniture');
     H.addInteractable(fireplaceBody, '点燃壁炉', function () {
       H.state.fireOn = !H.state.fireOn;
       H.applyLighting();
       H.showToast(H.state.fireOn ? '壁炉暖起来了 🔥' : '壁炉熄了');
-    }, new THREE.Vector3(-0.42, 0, 2.5), 2.0);
+    }, new THREE.Vector3(-5.65, 0, 2.0), 2.0);
 
     // 书架
     wood(H.floor, 0.48, 2.1, 1.7, -6.55, 1.05, 0.7);
@@ -1714,7 +1717,7 @@
     var lowerStair = new THREE.Group(); lowerStair.position.set(5.55, 0, -0.55); H.floor.add(lowerStair);
     for (var ls = 0; ls < 7; ls++) wood(lowerStair, 1.55, 0.14 + ls * 0.08, 0.42, 0, 0.07 + ls * 0.04, ls * 0.38, { noShadow: true });
     var stairPost = wood(H.floor, 0.24, 1.05, 0.24, 5.55, 0.52, -0.55);
-    H.addInteractable(stairPost, '上二楼', function () { if (H.switchFloor) H.switchFloor(1); }, new THREE.Vector3(5.55, 0.52, -0.55), 2.2);
+    H.addInteractable(stairPost, '上二楼', function () { if (H.switchFloor) H.switchFloor(1); }, new THREE.Vector3(5.05, 0.52, -0.35), 3.2);
 
     var entertainment = new THREE.Group(); entertainment.position.set(4.7, 0.82, -1.25); H.floor.add(entertainment);
     var disco = H.mesh(new THREE.IcosahedronGeometry(0.26, 1), H.mat(0xd9e6f0, { metalness: 0.72, roughness: 0.18, emissive: 0x748aa2, emissiveIntensity: 0.25 }), 0, 0, 0, entertainment, false);
