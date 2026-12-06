@@ -12,7 +12,8 @@
     candleOn: false,
     musicOn: true,
     elapsed: 0,
-    lastZone: 'inside'
+    lastZone: 'inside',
+    level: 0
   };
   H.config = { her: '宝贝', him: '小昊', wish: '' };
   H.keys = {};
@@ -57,19 +58,29 @@
   H.obstacle = function (x, z, w, d, tag) {
     H.obstacles.push({
       minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2,
-      tag: tag || 'solid'
+      tag: tag || 'solid', level: H.buildingLevelContext || 0
     });
   };
   // radius 是角色的身体半径：玩家不传（保持轻盈手感），NPC 传 0.40，
   // 这样小昊半宽约 0.58m 的身体不会插进沙发/桌子/墙里（此前只按一个「点」判定）。
-  H.canStand = function (x, z, radius) {
+  H.canStand = function (x, z, radius, level) {
+    // NPC 始终生活在一楼；玩家未传半径时使用当前楼层。
+    var activeLevel = level === undefined ? ((radius || 0) >= 0.35 ? 0 : (H.state.level || 0)) : level;
+    if (activeLevel === 1) {
+      // 二楼主体 + 前阳台 + 后露台的可行走轮廓。
+      var main = x > -6.75 && x < 6.75 && z > -4.75 && z < 4.75;
+      var balcony = x > -2.05 && x < 2.05 && z >= 4.65 && z < 6.55;
+      var terrace = x > -3.9 && x < 3.9 && z <= -4.65 && z > -7.25;
+      if (!main && !balcony && !terrace) return false;
+    }
     if (x < -15 || x > 15 || z > 12.2 || z < -20.6) return false;
     // 河面不可走，只有码头可深入
     if (z < -14.6 && !(x > -1.55 && x < 1.55)) return false;
-    var inside = H.state.lastZone === 'inside';
+    var inside = activeLevel === 1 || (x > -7.2 && x < 7.2 && z > -5.2 && z < 5.2);
     var r = radius || 0;
     for (var i = 0; i < H.obstacles.length; i++) {
       var o = H.obstacles[i];
+      if ((o.level || 0) !== activeLevel) continue;
       if (o.tag === 'interior' && inside) continue;
       // 家具用 0.14、墙体用 0.18 的基础余量，再叠加角色半径
       var pad = (o.tag === 'furniture' ? 0.14 : 0.18) + r;
@@ -78,16 +89,18 @@
     return true;
   };
   // 若出生点意外落在障碍里，找附近安全点（防止人物卡死）
-  H.findSafeSpot = function (x, z, radius) {
-    if (H.canStand(x, z, radius)) return new THREE.Vector3(x, 0, z);
+  H.findSafeSpot = function (x, z, radius, level) {
+    var activeLevel = level === undefined ? ((radius || 0) >= 0.35 ? 0 : (H.state.level || 0)) : level;
+    var baseY = activeLevel === 1 ? 3.55 : 0;
+    if (H.canStand(x, z, radius, activeLevel)) return new THREE.Vector3(x, baseY, z);
     for (var r = 0.35; r <= 6; r += 0.35) {
       for (var a = 0; a < 20; a++) {
         var ang = a / 20 * Math.PI * 2;
         var nx = x + Math.cos(ang) * r, nz = z + Math.sin(ang) * r;
-        if (H.canStand(nx, nz, radius)) return new THREE.Vector3(nx, 0, nz);
+        if (H.canStand(nx, nz, radius, activeLevel)) return new THREE.Vector3(nx, baseY, nz);
       }
     }
-    return new THREE.Vector3(-1.8, 0, 1.1);
+    return new THREE.Vector3(-1.8, baseY, 1.1);
   };
 
   H.addInteractable = function (mesh, label, action, pos, radius) {

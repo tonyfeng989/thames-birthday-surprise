@@ -92,16 +92,21 @@
   }
 
   // ---------- 头骨 / 弧面脸壳 ----------
-  function skullGeometry(r) {
+  function skullGeometry(r, profile) {
+    profile = profile || {};
     var g = new THREE.SphereGeometry(r, 28, 22);
     var p = g.attributes.position;
     for (var i = 0; i < p.count; i++) {
       var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       var t = H.clamp((y / r + 1) * 0.5, 0, 1);
-      var jaw = 0.70 + 0.30 * Math.pow(t, 0.62);
-      x *= jaw; z *= 0.93 + 0.07 * t;
+      // 下颌、颧骨、脸长都独立可调；不再是一颗通用圆球头。
+      var jawBase = profile.jaw === undefined ? 0.70 : profile.jaw;
+      var jaw = jawBase + (1 - jawBase) * Math.pow(t, 0.62);
+      var cheek = 1 + (profile.cheek || 0) * Math.exp(-Math.pow((t - 0.48) / 0.2, 2));
+      x *= jaw * cheek * (profile.width || 1);
+      z *= (0.93 + 0.07 * t) * (profile.depth || 1);
       if (z > 0) z *= 1.02;
-      y *= 1.08;
+      y *= 1.08 * (profile.length || 1);
       p.setXYZ(i, x, y, z);
     }
     p.needsUpdate = true;
@@ -126,7 +131,7 @@
   function buildPhotoFace(face, o) {
     var tex = faceTexture(o.facePhoto);
     if (!tex) { buildGeoFace(face, o); return; }
-    part(face, skullGeometry(0.335), skinMat(o.skin), 0, 0, 0, true);
+    part(face, skullGeometry(0.335, o.faceProfile), skinMat(o.skin), 0, 0, 0, true);
     var mat = new THREE.MeshBasicMaterial({
       map: tex, transparent: true, depthWrite: false,
       side: THREE.FrontSide, toneMapped: false, opacity: 1
@@ -139,50 +144,63 @@
     face.userData.photoShell = shell;
   }
 
-  // ---------- 无照片时的备用几何脸（明星 NPC 用，收敛卡通感） ----------
+  // ---------- 照片特征驱动的模拟人生式 3D 几何脸 ----------
   function buildGeoFace(face, o) {
-    var skin = o.skin, sm = skinMat(skin);
-    part(face, skullGeometry(0.335), sm, 0, 0, 0, true);
+    var skin = o.skin, sm = skinMat(skin), fp = o.faceProfile || {};
+    var eyeGap = fp.eyeGap || 0.126, eyeY = fp.eyeY === undefined ? 0.018 : fp.eyeY;
+    var eyeW = fp.eyeW || 1, eyeH = fp.eyeH || 1, eyeSlant = fp.eyeSlant || 0;
+    part(face, skullGeometry(0.335, fp), sm, 0, 0, 0, true);
     [-1, 1].forEach(function (s) {
-      var socket = sph(face, 0.052, plain(o.socket || 0xd8a588, 0.9), s * 0.126, 0.012, 0.292, 12, false);
-      socket.scale.y = 0.5;
-      var white = sph(face, 0.038, plain(0xfaf6f0, 0.85), s * 0.126, 0.014, 0.305, 14, false);
-      white.scale.y = 0.42;
-      var iris = sph(face, 0.02, plain(o.eye || 0x33251f, 0.6), s * 0.127, 0.013, 0.327, 12, false);
-      iris.scale.y = 0.78;
-      var lid = box(face, 0.1, 0.012, 0.014, sm, s * 0.126, 0.043, 0.316, false);
-      lid.rotation.z = -s * 0.05;
+      var socket = sph(face, 0.054, plain(o.socket || 0xd8a588, 0.9), s * eyeGap, eyeY, 0.293, 16, false);
+      socket.scale.set(eyeW, 0.50 * eyeH, 0.70);
+      socket.rotation.z = s * eyeSlant;
+      var white = sph(face, 0.041, plain(0xfaf8f3, 0.86), s * eyeGap, eyeY + 0.003, 0.307, 18, false);
+      white.scale.set(1.08 * eyeW, 0.48 * eyeH, 0.58);
+      white.rotation.z = s * eyeSlant;
+      var irisX = s * eyeGap + (fp.gaze || 0);
+      var iris = sph(face, 0.022, plain(o.eye || 0x33251f, 0.5), irisX, eyeY + 0.002, 0.333, 14, false);
+      iris.scale.y = 0.82;
+      sph(face, 0.007, plain(0xffffff, 0.35), irisX - 0.005, eyeY + 0.011, 0.351, 8, false);
+      var lid = box(face, 0.105 * eyeW, 0.011, 0.012, sm, s * eyeGap, eyeY + 0.034 * eyeH, 0.321, false);
+      lid.rotation.z = s * eyeSlant;
       var browCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.068, -0.003, 0),
-        new THREE.Vector3(0, 0.009, 0.006),
-        new THREE.Vector3(0.068, -0.001, 0)
+        new THREE.Vector3(-0.070 * eyeW, fp.browStraight ? 0 : -0.003, 0),
+        new THREE.Vector3(0, fp.browStraight ? 0.002 : 0.010, 0.006),
+        new THREE.Vector3(0.070 * eyeW, fp.browStraight ? -0.001 : -0.001, 0)
       ]);
       var brow = new THREE.Mesh(
         new THREE.TubeGeometry(browCurve, 10, o.browH || 0.008, 5, false),
         plain(o.brow, 0.9)
       );
-      brow.position.set(s * 0.126, o.browY || 0.108, 0.309);
-      brow.rotation.z = -s * 0.035;
+      brow.position.set(s * eyeGap, o.browY || (eyeY + 0.095), 0.312);
+      brow.rotation.z = s * (fp.browSlant || -0.025);
       face.add(brow);
       sph(face, 0.062, sm, s * 0.315, -0.02, -0.02, 12, false);
+      if (fp.blush) {
+        var blush = sph(face, 0.052, plain(fp.blush, 0.95), s * (eyeGap + 0.055), -0.065, 0.304, 12, false);
+        blush.scale.set(1.2, 0.48, 0.18);
+        blush.material.transparent = true; blush.material.opacity = 0.22;
+      }
     });
-    box(face, 0.03, 0.085, 0.035, sm, 0, -0.015, 0.322, false);
-    sph(face, 0.03, sm, 0, -0.058, 0.338, 12, false);
-    if (o.smileTeeth) {
-      var shape = new THREE.Shape();
-      shape.moveTo(-0.078, -0.146);
-      shape.bezierCurveTo(-0.042, -0.192, 0.042, -0.192, 0.078, -0.146);
-      shape.bezierCurveTo(0.036, -0.164, -0.036, -0.164, -0.078, -0.146);
-      part(face, new THREE.ShapeGeometry(shape), plain(o.lip || 0xc2534f, 0.78), 0, 0, 0.31, false);
-    } else {
-      var arc = new THREE.Mesh(
-        new THREE.TorusGeometry(0.062, 0.009, 8, 18, Math.PI),
-        plain(o.lip || 0x9c5a5c, 0.8)
-      );
-      arc.rotation.z = Math.PI;
-      arc.position.set(0, -0.128, 0.312);
-      face.add(arc);
-    }
+    var noseW = fp.noseW || 1, noseLen = fp.noseLen || 1;
+    var bridge = sph(face, 0.033, sm, 0, -0.012, 0.329, 14, false);
+    bridge.scale.set(0.48 * noseW, 1.36 * noseLen, 0.70);
+    var tip = sph(face, 0.032, sm, 0, -0.064 * noseLen, 0.349, 14, false);
+    tip.scale.set(1.04 * noseW, 0.72, 0.88);
+    [-1, 1].forEach(function (s) {
+      var nostril = sph(face, 0.006, plain(0x8a5b50, 0.92), s * 0.017 * noseW, -0.071 * noseLen, 0.363, 8, false);
+      nostril.scale.set(1.2, 0.5, 0.38);
+    });
+    // 上下唇分别建模，女主保留参考照的丰满微嘟唇；男主为自然中性唇形。
+    var lipW = fp.lipW || 1, lipFull = fp.lipFull || 1, mouthY = fp.mouthY || -0.145;
+    var upper = sph(face, 0.041, plain(o.lip || 0xc2534f, 0.76), 0, mouthY + 0.010, 0.337, 16, false);
+    upper.scale.set(1.72 * lipW, 0.42 * lipFull, fp.pout ? 0.52 : 0.34);
+    var lower = sph(face, 0.044, plain(o.lip || 0xc2534f, 0.72), 0, mouthY - 0.013, 0.342, 16, false);
+    lower.scale.set(1.62 * lipW, 0.48 * lipFull, fp.pout ? 0.58 : 0.36);
+    var mouthLine = box(face, 0.104 * lipW, 0.0035, 0.008, plain(0x874a4c, 0.95), 0, mouthY, 0.363, false);
+    mouthLine.scale.x = fp.pout ? 0.74 : 1;
+    var chin = sph(face, 0.055, sm, 0, -0.225, 0.285, 12, false);
+    chin.scale.set(fp.chinW || 0.78, 0.40, 0.46);
   }
 
   // ---------- 头发：女友按参考图（黑色蓬松及肩短发 + 彩色发夹 + 头顶墨镜 + 耳圈） ----------
@@ -302,13 +320,14 @@
     var legR = o.legR || 0.12;
     var shoulder = o.shoulder || 0.3;
     var waist = o.waist || 0.26;
+    var hipWidth = o.hipWidth || waist * 0.72;
     var torsoD = o.torsoD || 0.82;
     var front = shoulder * torsoD;
 
     // ===== 腿：大腿 0.46 / 小腿 0.50，站立时鞋底正好落地 =====
     function makeLeg(side) {
       var hip = new THREE.Group();
-      hip.position.set(side * 0.17, 1.02, 0);
+      hip.position.set(side * hipWidth, 1.02, 0);
       body.add(hip);
       part(hip, limbGeometry(legR * 1.06, legR * 0.94, 0.46, 0.09), pantMat, 0, -0.23, 0, true);
       // 裤侧缝与裤脚
@@ -386,7 +405,7 @@
     // ===== 手臂：上臂 / 肘 / 前臂 / 袖口 / 手掌与手指 =====
     function makeArm(side) {
       var arm = new THREE.Group();
-      arm.position.set(side * (shoulder + 0.05), 1.78, 0);
+      arm.position.set(side * (shoulder + 0.035), 1.78, 0);
       body.add(arm);
       part(arm, limbGeometry(0.105, 0.09, 0.38, 0.07), topMat, 0, -0.19, 0, true);
       var elbow = new THREE.Group();
@@ -447,11 +466,16 @@
   function apply(u) {
     var c = u.cur;
     u.hipL.rotation.x = c.hipL; u.hipR.rotation.x = c.hipR;
+    u.hipL.rotation.y = c.hipLy || 0; u.hipR.rotation.y = c.hipRy || 0;
+    u.hipL.rotation.z = c.hipLz || 0; u.hipR.rotation.z = c.hipRz || 0;
     u.kneeL.rotation.x = c.kneeL; u.kneeR.rotation.x = c.kneeR;
     u.footL.rotation.x = c.footL || 0; u.footR.rotation.x = c.footR || 0;
+    u.footL.rotation.z = c.footLz || 0; u.footR.rotation.z = c.footRz || 0;
     u.armL.rotation.x = c.armL; u.armR.rotation.x = c.armR;
+    u.armL.rotation.y = c.armLy || 0; u.armR.rotation.y = c.armRy || 0;
     u.armL.rotation.z = c.armLz; u.armR.rotation.z = c.armRz;
     u.elbowL.rotation.x = c.elbowL; u.elbowR.rotation.x = c.elbowR;
+    u.elbowL.rotation.z = c.elbowLz || 0; u.elbowR.rotation.z = c.elbowRz || 0;
     u.body.position.y = c.bodyY || 0;
     u.body.position.x = c.bodySide || 0;
     u.body.rotation.z = c.bodyZ || 0;
@@ -475,24 +499,31 @@
     var s = Math.sin(ph), s2 = Math.sin(ph + Math.PI);
     set(u, 'bodySide', 0, k);
     set(u, 'headRoll', 0, k);
+    ['hipLy', 'hipRy', 'hipLz', 'hipRz', 'footLz', 'footRz',
+      'armLy', 'armRy', 'elbowLz', 'elbowRz'].forEach(function (key) { set(u, key, 0, k); });
 
     if (mode === 'walk') {
       var stride = 0.18 + Math.min(1, speed / 3.8) * 0.42;
       var liftL = Math.max(0, -s), liftR = Math.max(0, -s2);
       set(u, 'hipL', s * stride, k); set(u, 'hipR', s2 * stride, k);
+      set(u, 'hipLy', -s * 0.055, k); set(u, 'hipRy', -s2 * 0.055, k);
+      set(u, 'hipLz', -s * 0.035, k); set(u, 'hipRz', -s2 * 0.035, k);
       set(u, 'kneeL', liftL * (0.48 + stride * 0.45) + 0.035, k);
       set(u, 'kneeR', liftR * (0.48 + stride * 0.45) + 0.035, k);
       // 脚掌在摆动末端抬脚尖，着地前回正，避免木偶式平脚滑行。
       set(u, 'footL', -liftL * 0.34 + Math.max(0, s) * 0.10, k);
       set(u, 'footR', -liftR * 0.34 + Math.max(0, s2) * 0.10, k);
+      set(u, 'footLz', -s * 0.018, k); set(u, 'footRz', -s2 * 0.018, k);
       set(u, 'armL', -s * stride * 0.82, k); set(u, 'armR', s * stride * 0.82, k);
-      set(u, 'armLz', 0.055, k); set(u, 'armRz', -0.055, k);
-      set(u, 'elbowL', -0.18 - Math.max(0, s) * 0.3, k);
-      set(u, 'elbowR', -0.18 - Math.max(0, -s) * 0.3, k);
+      set(u, 'armLy', s * 0.075, k); set(u, 'armRy', s2 * 0.075, k);
+      set(u, 'armLz', 0.075 + s * 0.018, k); set(u, 'armRz', -0.075 + s * 0.018, k);
+      set(u, 'elbowL', -0.24 - Math.max(0, s) * 0.24, k);
+      set(u, 'elbowR', -0.24 - Math.max(0, -s) * 0.24, k);
+      set(u, 'elbowLz', -0.035, k); set(u, 'elbowRz', 0.035, k);
       set(u, 'bodyY', Math.abs(Math.sin(ph)) * (0.012 + stride * 0.035), k);
-      set(u, 'bodySide', s * 0.018, k);
-      set(u, 'bodyZ', s * 0.018, k); set(u, 'bodyX', 0.025 + speed * 0.006, k);
-      set(u, 'bodyYaw', s * 0.045, k);
+      set(u, 'bodySide', s * 0.024, k);
+      set(u, 'bodyZ', s * 0.036, k); set(u, 'bodyX', 0.018 + speed * 0.005, k);
+      set(u, 'bodyYaw', -s * 0.060, k);
       set(u, 'headY', u.baseHeadY - 0.01, k);
       set(u, 'headX', -0.018, k); set(u, 'headYaw', -s * 0.035, k);
     } else if (mode === 'sit') {
@@ -569,13 +600,17 @@
       var breathe = Math.sin(t * 1.25);
       var weight = Math.sin(t * 0.48);
       set(u, 'hipL', 0, k); set(u, 'hipR', 0, k);
+      set(u, 'hipLy', weight * 0.014, k); set(u, 'hipRy', weight * 0.014, k);
+      set(u, 'hipLz', -weight * 0.026, k); set(u, 'hipRz', -weight * 0.026, k);
       set(u, 'kneeL', 0.025 + Math.max(0, weight) * 0.045, k);
       set(u, 'kneeR', 0.025 + Math.max(0, -weight) * 0.045, k);
       set(u, 'footL', -Math.max(0, weight) * 0.025, k); set(u, 'footR', -Math.max(0, -weight) * 0.025, k);
       set(u, 'armL', -0.055 + breathe * 0.022, k);
       set(u, 'armR', 0.045 - breathe * 0.022, k);
+      set(u, 'armLy', weight * 0.018, k); set(u, 'armRy', -weight * 0.018, k);
       set(u, 'armLz', 0.075 + weight * 0.018, k); set(u, 'armRz', -0.075 + weight * 0.018, k);
       set(u, 'elbowL', -0.15, k); set(u, 'elbowR', -0.13, k);
+      set(u, 'elbowLz', -0.025, k); set(u, 'elbowRz', 0.025, k);
       set(u, 'bodyY', breathe * 0.007, k);
       set(u, 'bodySide', weight * 0.016, k);
       set(u, 'bodyZ', weight * 0.012, k);
@@ -593,21 +628,37 @@
     return H.createPerson({
       skin: 0xebba9d, brow: 0x4a3128, eye: 0x3a2a22,
       hair: 0x241d1b, hairHi: 0x2f2622, bobHair: true,
-      // 不再使用照片平面贴脸；统一使用 3D 五官，避免“戴面具”的割裂感。
-      faceW: 0.98, faceH: 1.0, faceD: 0.98,
-      lip: 0xc2534f, socket: 0xd9a68e, smileTeeth: true,
+      // 按参考照片提取：柔和圆椭圆脸、较宽颧部、杏眼、圆鼻尖、丰满微嘟唇。
+      faceW: 0.99, faceH: 1.01, faceD: 0.98,
+      faceProfile: {
+        jaw: 0.77, cheek: 0.075, width: 1.02, length: 0.98, depth: 0.98,
+        eyeGap: 0.129, eyeY: 0.018, eyeW: 1.16, eyeH: 1.02, eyeSlant: 0.048, gaze: 0.006,
+        browSlant: -0.025, noseW: 1.12, noseLen: 0.93,
+        lipW: 1.00, lipFull: 1.06, pout: true, mouthY: -0.145,
+        chinW: 0.84, blush: 0xd87979
+      },
+      lip: 0xc85e61, socket: 0xd9a68e,
       top: 0x2c323c, collar: 0x353b46, turtleneck: true, cuff: 0x353b46,
       pants: 0x3c4452, shoes: 0x4a3a34, torsoD: 0.76,
-      shoulder: 0.29, waist: 0.235, legR: 0.105, headScale: 0.79
+      shoulder: 0.265, waist: 0.225, hipWidth: 0.165, legR: 0.096, headScale: 0.82
     });
   };
   H.createBoy = function () {
     return H.createPerson({
-      skin: 0xe3ae8f, brow: 0x2f2723, hair: 0x211d1b,
-      faceW: 1.04, faceH: 0.99, faceD: 1.02,
+      skin: 0xe3ae8f, brow: 0x2f2723, eye: 0x2d2522, hair: 0x211d1b,
+      // 按参考照片提取：较宽的软方脸、厚直眉、窄长眼、宽鼻和自然中性唇。
+      faceW: 1.05, faceH: 0.99, faceD: 1.01,
+      faceProfile: {
+        jaw: 0.82, cheek: 0.05, width: 1.04, length: 0.97, depth: 1.01,
+        eyeGap: 0.126, eyeY: 0.014, eyeW: 1.02, eyeH: 0.78, eyeSlant: -0.018,
+        browStraight: true, browSlant: -0.01, noseW: 1.20, noseLen: 0.98,
+        lipW: 1.02, lipFull: 0.80, pout: false, mouthY: -0.144,
+        chinW: 0.92
+      },
       lip: 0x9c5a5c, socket: 0xd09b82,
       top: 0x394554, pants: 0x3e4757, shoes: 0x4b4038, torsoD: 0.88,
-      shoulder: 0.44, waist: 0.34, legR: 0.145, apron: 0x8fa6ae, watch: true, headScale: 0.78
+      shoulder: 0.365, waist: 0.295, hipWidth: 0.175, legR: 0.122,
+      apron: 0x8fa6ae, watch: true, headScale: 0.80
     });
   };
 })();

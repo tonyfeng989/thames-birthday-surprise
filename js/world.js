@@ -813,8 +813,8 @@
     for (var z = 5.8; z < 11; z += 0.85) {
       paving(H.outside, 1.75, 0.05, 0.73, 0, -0.22, z, { noShadow: true });
     }
+    // 正门中轴只留一条清楚的步道；旧版末端两段横向绿篱叠成“双护栏”。
     hedge(-3.6, 8.2, 0.42, 5.2); hedge(3.6, 8.2, 0.42, 5.2);
-    hedge(-5.3, 10.6, 3.2, 0.42); hedge(5.3, 10.6, 3.2, 0.42);
     tree(-9, 7.5, 1.15); tree(9, 7, 1.05); tree(-11, 1, 0.95); tree(11, -1, 0.92);
     flowerBed(-5.5, 6.3); flowerBed(5.5, 6.3);
 
@@ -1273,7 +1273,9 @@
     // 临街人行道与马路
     tex(H.outside, 46, 0.08, 2.0, 'paving', 0, -0.24, 8.2, 1.8, 0xd3cabb, 0.95, { noShadow: true });
     tex(H.outside, 46, 0.06, 3.0, 'paving', 0, -0.27, 10.3, 2.0, 0x858a86, 0.95, { noShadow: true });
-    tex(H.outside, 46, 0.14, 0.16, 'marble', 0, -0.19, 8.85, 1.5, 0xe7e1d5, 0.85, { noShadow: true });
+    // 路缘在主入口处断开，避免从门前看成横跨通道的第二道“护栏”。
+    tex(H.outside, 20.5, 0.14, 0.16, 'marble', -12.75, -0.19, 8.85, 1.5, 0xe7e1d5, 0.85, { noShadow: true });
+    tex(H.outside, 20.5, 0.14, 0.16, 'marble', 12.75, -0.19, 8.85, 1.5, 0xe7e1d5, 0.85, { noShadow: true });
     // 街道细节：马路虚线 + 英式红色邮筒（写实街景层次，均远离中央通道）
     for (var mx = -21; mx <= 21; mx += 3.4) {
       H.box(H.outside, 1.6, 0.012, 0.085, 0xc9c3b6, mx, -0.232, 10.3, { noShadow: true });
@@ -1291,21 +1293,21 @@
   function buildStars() {
     var defs = [
       {
-        name: '卷福', x: -5.2, dir: 1, speed: 0.34,
+        name: '卷福', x: -10.8, z: 8.0, dir: 1, speed: 0.34,
         look: { skin: 0xefc7ab, brow: 0x2b211d, hair: 0x30251f, top: 0x39414c, pants: 0x2d323b,
                 shoes: 0x3a3029, shoulder: 0.42, waist: 0.38, legR: 0.15 },
         lines: ['`你好啊，我的华生今天休假。`', '`这栋房子的线索……咳，我是说，风景真不错。`', '`要来张合影吗？我保证这次不推理。`'],
         accessory: 'scarf'
       },
       {
-        name: '抖森', x: 1.4, dir: -1, speed: 0.28,
+        name: '抖森', x: -6.4, z: 9.45, dir: -1, speed: 0.28,
         look: { skin: 0xf0c8ab, brow: 0x6b5334, hair: 0xa9844b, top: 0x355472, pants: 0x2b3c52,
                 shoes: 0x463a31, shoulder: 0.41, waist: 0.36, legR: 0.145 },
         lines: ['`莎士比亚说，夏天永远不会太短。`', '`你的笑容比泰晤士河的夕阳还好看。`', '`拍照？我很乐意当你的背景板。`'],
         accessory: 'shades'
       },
       {
-        name: '艾玛', x: 6.3, dir: 1, speed: 0.31,
+        name: '艾玛', x: 6.4, z: 9.45, dir: 1, speed: 0.31,
         look: { skin: 0xf3cdb2, brow: 0x5b3a2c, hair: 0x6b462d, longHair: true, top: 0xc4a77a,
                 pants: 0x3d414c, skirt: 0xc4a77a, shoes: 0x5a4538, shoulder: 0.29, waist: 0.26,
                 legR: 0.112, smileTeeth: true },
@@ -1313,7 +1315,7 @@
         accessory: 'bag'
       },
       {
-        name: '彭于晏', x: -2.2, z: 8.9, dir: 1, speed: 0.3,
+        name: '彭于晏', x: 10.8, z: 8.0, dir: -1, speed: 0.3,
         look: { skin: 0xe0ac86, brow: 0x241c17, hair: 0x191614, top: 0x3c424b, pants: 0x2b2f37,
                 shoes: 0x3a322b, shoulder: 0.47, waist: 0.38, legR: 0.155 },
         lines: ['`嗨！刚沿着泰晤士河跑完步，这边的风真舒服。`',
@@ -1348,7 +1350,7 @@
       }
       var star = {
         root: p, name: d.name, lines: d.lines, dir: d.dir, speed: d.speed,
-        minX: -6.4 + i * 0.6, maxX: 7.2 - i * 0.4, pause: 0, lineIndex: 0
+        minX: d.x - 1.25, maxX: d.x + 1.25, pause: 0, lineIndex: 0
       };
       var e = H.addInteractable(p.children[0], '和' + d.name + '聊天 / 合影 📸', function () {
         var line = star.lines[star.lineIndex % star.lines.length];
@@ -1605,6 +1607,123 @@
     });
   }
 
+  // ---------- 可进入的二层（模拟人生式剖面楼层） ----------
+  function buildUpperFloor() {
+    var Y = 3.55;
+    var upper = new THREE.Group();
+    upper.position.y = Y;
+    upper.visible = false;
+    upper.name = '可探索二楼';
+    H.upperFloor = upper;
+    H.scene.add(upper);
+    H.buildingLevelContext = 1;
+
+    // 主楼、前阳台和后露台都是真实可行走表面。
+    parquet(upper, 13.7, 0.18, 9.7, 0, -0.09, 0, { noShadow: true });
+    marble(upper, 4.2, 0.16, 1.8, 0, -0.08, 5.55, { noShadow: true });
+    paving(upper, 7.8, 0.16, 2.35, 0, -0.08, -5.95, { noShadow: true });
+
+    // 1.25m 剖面墙：能划分房间，同时不会遮住第三人称镜头。
+    var WALL = 0xf3ecdf;
+    function cutWall(w, d, x, z) {
+      H.box(upper, w, 1.25, d, WALL, x, 0.63, z, { noShadow: true, mat: { roughness: 0.95 } });
+      if (w > d) wood(upper, w, 0.08, d + 0.03, x, 1.28, z, { noShadow: true });
+      else wood(upper, w + 0.03, 0.08, d, x, 1.28, z, { noShadow: true });
+      H.obstacle(x, z, w, d, 'solid');
+    }
+    // 前后墙为阳台/露台留出法式门洞。
+    cutWall(2.95, 0.18, -5.375, -4.82); cutWall(2.95, 0.18, 5.375, -4.82);
+    cutWall(4.75, 0.18, -4.475, 4.82); cutWall(4.75, 0.18, 4.475, 4.82);
+    cutWall(0.18, 9.7, -6.82, 0); cutWall(0.18, 9.7, 6.82, 0);
+    cutWall(0.16, 3.3, 0, -3.05); cutWall(0.16, 2.5, 0, 3.55);
+    cutWall(3.0, 0.16, -5.25, 0); cutWall(2.7, 0.16, -1.35, 0);
+    cutWall(2.8, 0.16, 1.45, 0); cutWall(2.7, 0.16, 5.35, 0);
+
+    // 四个室内区：卧室、衣帽间、书房、楼梯厅。
+    carpet(upper, 5.5, 0.025, 3.8, -3.55, 0.03, -2.35, { noShadow: true });
+    cloth(upper, 5.25, 0.012, 3.55, -3.55, 0.05, -2.35, { noShadow: true });
+    carpet(upper, 5.5, 0.025, 3.8, 3.55, 0.03, -2.35, { noShadow: true });
+    carpet(upper, 5.5, 0.025, 3.8, -3.55, 0.03, 2.35, { noShadow: true });
+    carpet(upper, 5.5, 0.025, 3.8, 3.55, 0.03, 2.35, { noShadow: true });
+
+    // 卧室：软包双人床。
+    var bed = new THREE.Group(); bed.position.set(-4.05, 0, -2.75); upper.add(bed);
+    wood(bed, 3.4, 0.34, 2.15, 0, 0.22, 0);
+    cloth(bed, 3.18, 0.24, 1.95, 0, 0.46, 0, { noShadow: true });
+    cloth(bed, 3.18, 0.08, 1.1, 0, 0.61, 0.35, { noShadow: true });
+    [-0.82, 0.82].forEach(function (x) {
+      var pillow = H.sph(bed, 0.42, 0xf4eee5, x, 0.72, -0.48, 16, { noShadow: true });
+      pillow.scale.set(1.25, 0.34, 0.74);
+    });
+    wood(bed, 3.5, 1.2, 0.16, 0, 0.8, -1.05);
+    H.obstacle(-4.05, -2.75, 3.6, 2.3, 'furniture');
+
+    // 衣帽间：整面英式木衣柜和中央换装凳。
+    [-5.9, -5.0, -4.1, -3.2, -2.3, -1.4].forEach(function (x, i) {
+      wood(upper, 0.78, 2.35, 0.62, x, 1.18, 3.95);
+      H.box(upper, 0.05, 1.8, 0.03, BRASS, x + 0.25, 1.18, 3.62, { noShadow: true });
+      H.box(upper, 0.52, 0.06, 0.04, [0xd8a6af, 0x86a5bc, 0xb7a57d, 0x7d8d75][i % 4], x, 0.7 + (i % 2) * 0.45, 3.60, { noShadow: true });
+    });
+    cloth(upper, 1.45, 0.42, 0.75, -3.6, 0.24, 2.15, { noShadow: true });
+    H.obstacle(-3.65, 3.9, 5.4, 0.75, 'furniture');
+
+    // 书房：靠窗书桌、书架和成排彩色书脊。
+    wood(upper, 2.8, 0.12, 0.9, 3.4, 0.82, -3.72);
+    [-0.95, 0.95].forEach(function (x) { wood(upper, 0.13, 0.78, 0.7, 3.4 + x, 0.4, -3.72); });
+    wood(upper, 0.52, 2.35, 2.7, 6.35, 1.18, -2.45);
+    [0.48, 1.05, 1.62].forEach(function (y) { wood(upper, 0.55, 0.07, 2.55, 6.32, y, -2.45, { noShadow: true }); });
+    for (var bi = 0; bi < 18; bi++) {
+      H.box(upper, 0.34, 0.30 + (bi % 3) * 0.06, 0.10, [0x748b9c, 0xa56f68, 0xb9a06d, 0x788d75][bi % 4], 6.02, 0.65 + Math.floor(bi / 6) * 0.57, -3.45 + (bi % 6) * 0.38, { noShadow: true });
+    }
+    H.obstacle(3.4, -3.72, 3.0, 1.0, 'furniture');
+
+    // 楼梯厅：可见木梯向下延伸。
+    var stair = new THREE.Group(); stair.position.set(4.8, 0, 1.55); upper.add(stair);
+    for (var st = 0; st < 7; st++) wood(stair, 1.65, 0.16 + st * 0.10, 0.46, 0, 0.08 + st * 0.05, st * 0.42, { noShadow: true });
+    var downPost = wood(upper, 0.24, 1.05, 0.24, 5.7, 0.52, 1.0);
+    H.addInteractable(downPost, '沿楼梯回一楼', function () { if (H.switchFloor) H.switchFloor(0); }, new THREE.Vector3(5.7, Y + 0.5, 1.0), 2.2);
+
+    // 前阳台仅保留一圈栏杆；后露台布置藤椅、圆桌和单圈栏杆。
+    for (var br = -1.9; br <= 1.9; br += 0.38) H.cyl(upper, 0.025, 0.025, 0.86, METAL, br, 0.43, 6.38, 8, { noShadow: true });
+    H.box(upper, 4.05, 0.055, 0.055, METAL, 0, 0.88, 6.38, { noShadow: true });
+    [-2.02, 2.02].forEach(function (x) { H.box(upper, 0.055, 0.9, 1.65, METAL, x, 0.45, 5.56, { noShadow: true }); });
+    H.cyl(upper, 0.62, 0.62, 0.10, 0xd9c2a1, 0, 0.68, -5.95, 20, { noShadow: true });
+    H.cyl(upper, 0.08, 0.12, 0.64, METAL, 0, 0.34, -5.95, 10, { noShadow: true });
+    [-1.35, 1.35].forEach(function (x) { cloth(upper, 0.82, 0.42, 0.82, x, 0.25, -5.95, { noShadow: true }); });
+    for (var tr = -3.7; tr <= 3.7; tr += 0.46) H.cyl(upper, 0.023, 0.023, 0.82, METAL, tr, 0.41, -7.05, 8, { noShadow: true });
+    H.box(upper, 7.65, 0.055, 0.055, METAL, 0, 0.84, -7.05, { noShadow: true });
+
+    // 每个二层空间一个独立生日彩蛋。
+    function egg(x, z, color, label, message, notes) {
+      var g = new THREE.Group(); g.position.set(x, 0.72, z); upper.add(g);
+      var gem = H.mesh(new THREE.OctahedronGeometry(0.22, 0), H.mat(color, { emissive: color, emissiveIntensity: 0.42, roughness: 0.34 }), 0, 0, 0, g, false);
+      H.cyl(g, 0.16, 0.22, 0.12, 0xb99a5e, 0, -0.24, 0, 12, { noShadow: true });
+      H.addInteractable(gem, label, function () {
+        H.showToast(message);
+        if (notes && H.playNotes) H.playNotes(notes, 0.16);
+      }, new THREE.Vector3(x, Y + 0.72, z), 2.0);
+    }
+    egg(-2.2, -3.95, 0xf28eab, '打开卧室的生日晨光盒', '枕边藏着一句：醒来的每一天，都要比昨天更幸福 💗', [523, 659, 784]);
+    egg(-2.0, 2.05, 0xc79bec, '试穿生日礼服', '衣帽间为宝贝准备了只属于今天的生日礼服 👗', [659, 784, 988]);
+    egg(2.2, -3.92, 0x7fb6e0, '翻开书房的秘密一页', '书页里写着：我们的下一章，也会一直有彼此 📖', [392, 523, 659]);
+    egg(0, 5.68, 0xffd36e, '用阳台望远镜找生日星', '找到了——今晚最亮的那颗星写着：宝贝生日快乐 ✨', [784, 988, 1175]);
+    egg(0.85, -5.95, 0x86c9a8, '点亮露台生日烛光', '露台烛光亮起，泰晤士河的晚风替我说：我爱你 🎂', [523, 659, 784, 1047]);
+
+    // 一楼真正的楼梯入口与娱乐室彩蛋。
+    H.buildingLevelContext = 0;
+    var lowerStair = new THREE.Group(); lowerStair.position.set(5.55, 0, -0.55); H.floor.add(lowerStair);
+    for (var ls = 0; ls < 7; ls++) wood(lowerStair, 1.55, 0.14 + ls * 0.08, 0.42, 0, 0.07 + ls * 0.04, ls * 0.38, { noShadow: true });
+    var stairPost = wood(H.floor, 0.24, 1.05, 0.24, 5.55, 0.52, -0.55);
+    H.addInteractable(stairPost, '上二楼', function () { if (H.switchFloor) H.switchFloor(1); }, new THREE.Vector3(5.55, 0.52, -0.55), 2.2);
+
+    var entertainment = new THREE.Group(); entertainment.position.set(4.7, 0.82, -1.25); H.floor.add(entertainment);
+    var disco = H.mesh(new THREE.IcosahedronGeometry(0.26, 1), H.mat(0xd9e6f0, { metalness: 0.72, roughness: 0.18, emissive: 0x748aa2, emissiveIntensity: 0.25 }), 0, 0, 0, entertainment, false);
+    H.addInteractable(disco, '启动娱乐室生日歌', function () {
+      H.showToast('娱乐室切到生日模式：钢琴、电影和歌都为宝贝准备好啦 🎤');
+      if (H.playNotes) H.playNotes([392, 392, 440, 392, 523, 494], 0.18);
+    }, new THREE.Vector3(4.7, 0.82, -1.25), 2.0);
+  }
+
   H.buildWorld = function (scene) {
     buildShell(scene);
     buildNeighbours();
@@ -1615,6 +1734,7 @@
     buildKitchen();
     buildBedroom();
     buildStudy();
+    buildUpperFloor();
     buildGarden();
     buildRiversideAtmosphere();
     buildRiver();

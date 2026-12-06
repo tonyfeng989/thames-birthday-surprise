@@ -220,6 +220,23 @@
   };
   H.clearSit = function () { sitSeat = null; };
 
+  H.switchFloor = function (level) {
+    if (!H.player) return;
+    H.clearSit();
+    H.state.level = level ? 1 : 0;
+    playerVelocity.set(0, 0, 0);
+    if (H.state.level === 1) {
+      H.player.position.copy(H.findSafeSpot(4.65, 1.05, undefined, 1));
+      H.showToast('来到二楼：卧室、衣帽间、书房、阳台和露台都藏着生日彩蛋 ✨');
+    } else {
+      H.player.position.copy(H.findSafeSpot(4.75, -0.55, undefined, 0));
+      H.showToast('沿楼梯回到一楼');
+    }
+    camZone = '';
+    if (dom.levelBtn) dom.levelBtn.textContent = H.state.level ? '⬇️ 一楼' : '⬆️ 二楼';
+    snapCamera();
+  };
+
   function updatePlayer(dt, t) {
     var mx = 0, mz = 0;
     // 移动方向相对镜头：W 永远朝画面深处走
@@ -446,7 +463,8 @@
     // 靠近女主时打招呼
     greetCooldown -= dt;
     var dp = H.distanceXZ(H.npc.position, H.player.position);
-    if (H.state.started && dp < 2.3 && greetCooldown <= 0 && greetTimer <= 0) {
+    var sameFloor = Math.abs(H.npc.position.y - H.player.position.y) < 1.6;
+    if (H.state.started && sameFloor && dp < 2.3 && greetCooldown <= 0 && greetTimer <= 0) {
       greeting();
     }
   }
@@ -469,11 +487,15 @@
   // ---------- 第三人称跟随镜头（方向只由玩家显式控制，避免反馈抖动） ----------
   function updateCamera(dt) {
     var p = H.player.position;
-    var inside = p.z > -5.2 && p.z < 5.2 && p.x > -7.2 && p.x < 7.2;
-    var zone = inside ? 'inside' : (p.z > 5.2 ? 'front' : 'river');
+    var upstairs = H.state.level === 1;
+    var inside = upstairs || (p.z > -5.2 && p.z < 5.2 && p.x > -7.2 && p.x < 7.2);
+    var zone = upstairs ? 'upstairs' : (inside ? 'inside' : (p.z > 5.2 ? 'front' : 'river'));
     H.state.lastZone = zone;
     H.roof.visible = !inside;
-    H.frontWall.visible = true;
+    H.frontWall.visible = !upstairs;
+    if (H.floor) H.floor.visible = !upstairs;
+    if (H.upperFloor) H.upperFloor.visible = upstairs;
+    if (H.npc) H.npc.visible = !upstairs;
     if (H.innerWalls) H.innerWalls.visible = !inside;
 
     // 只有跨区域时重置默认机位；用户拖拽/缩放后设置会一直保留。
@@ -483,8 +505,8 @@
     if (zone !== camZone) {
       camZone = zone;
       // 人物加高后镜头拉远、俯角压平，接近 GTA 的越肩平视机位
-      camDistTarget = inside ? 4.9 : (zone === 'front' ? 6.2 : 5.8);
-      camPitchTarget = inside ? 0.30 : (zone === 'river' ? 0.18 : 0.22);
+      camDistTarget = upstairs ? 5.3 : (inside ? 4.9 : (zone === 'front' ? 6.2 : 5.8));
+      camPitchTarget = upstairs ? 0.39 : (inside ? 0.30 : (zone === 'river' ? 0.18 : 0.22));
       var wantedYaw = (zone === 'river' || zone === 'front') ? 0 : Math.PI;
       if (anyMoveKey()) pendingYaw = wantedYaw;
       else { camYawTarget = wantedYaw; pendingYaw = null; }
@@ -499,7 +521,7 @@
     camPitch += (camPitchTarget - camPitch) * k;
     camDist += (camDistTarget - camDist) * k;
 
-    var lookY = zone === 'river' ? 1.72 : (zone === 'front' ? 1.68 : 1.48);
+    var lookY = upstairs ? 1.55 : (zone === 'river' ? 1.72 : (zone === 'front' ? 1.68 : 1.48));
     var speed = H.player && H.player.userData ? H.player.userData.motionSpeed || 0 : 0;
     var gait = H.player && H.player.userData ? H.player.userData.gaitPhase || 0 : 0;
     // 轻微肩后偏移和落脚震动，接近第三人称动作游戏但不造成眩晕。
@@ -664,6 +686,7 @@
   function nearestInteract() {
     var best = null, bestD = 999;
     H.interactables.forEach(function (e) {
+      if (Math.abs(e.pos.y - H.player.position.y) > 2.0) return;
       var d = H.distanceXZ(e.pos, H.player.position);
       if (d < e.radius && d < bestD) { bestD = d; best = e; }
     });
@@ -803,13 +826,20 @@
     });
     dom.homeBtn.addEventListener('click', function () {
       if (H.clearSit) H.clearSit();
-      H.player.position.copy(H.findSafeSpot(-1.8, 1.1));
+      H.state.level = 0;
+      H.player.position.copy(H.findSafeSpot(-1.8, 1.1, undefined, 0));
+      if (dom.levelBtn) dom.levelBtn.textContent = '⬆️ 二楼';
       H.showToast('回到客厅啦');
     });
     dom.riverBtn.addEventListener('click', function () {
       if (H.clearSit) H.clearSit();
-      H.player.position.copy(H.findSafeSpot(0, -13));
+      H.state.level = 0;
+      H.player.position.copy(H.findSafeSpot(0, -13, undefined, 0));
+      if (dom.levelBtn) dom.levelBtn.textContent = '⬆️ 二楼';
       H.showToast('到泰晤士河边啦 🌊');
+    });
+    if (dom.levelBtn) dom.levelBtn.addEventListener('click', function () {
+      H.switchFloor(H.state.level ? 0 : 1);
     });
     if (dom.showBtn) dom.showBtn.addEventListener('click', function () {
       if (H.state.skyShow) {
@@ -820,7 +850,9 @@
         return;
       }
       if (H.clearSit) H.clearSit();
-      H.player.position.copy(H.findSafeSpot(0, -13));
+      H.state.level = 0;
+      H.player.position.copy(H.findSafeSpot(0, -13, undefined, 0));
+      if (dom.levelBtn) dom.levelBtn.textContent = '⬆️ 二楼';
       if (H.startSkyShow) H.startSkyShow();
       dom.showBtn.textContent = '⏹ 结束表演';
       dom.showBtn.classList.add('active');
@@ -839,7 +871,7 @@
       prompt: $('prompt'), toast: $('toast'), bubble: $('bubble'),
       giftOverlay: $('gift-overlay'), giftName: $('gift-name'),
       giftFrom: $('gift-from'), giftWish: $('gift-wish'), giftClose: $('gift-close'),
-      musicBtn: $('musicBtn'), homeBtn: $('homeBtn'), riverBtn: $('riverBtn'), showBtn: $('showBtn'),
+      musicBtn: $('musicBtn'), homeBtn: $('homeBtn'), riverBtn: $('riverBtn'), showBtn: $('showBtn'), levelBtn: $('levelBtn'),
       mobile: $('mobile-controls'), mobileInteract: $('mobileInteract'),
       photo: $('photo-overlay'), photoName: $('photo-name'), photoImg: $('photo-img'),
       album: $('album-overlay'), albumClose: $('album-close')
@@ -932,6 +964,7 @@
     if (/[?&]gift=1/.test(qs)) H.openGift();
     if (/[?&]album=1/.test(qs)) H.openAlbum();
     if (/[?&]show=1/.test(qs) && dom.showBtn) dom.showBtn.click();
+    if (/[?&]upstairs=1/.test(qs)) H.switchFloor(1);
     snapCamera();
   }
 
