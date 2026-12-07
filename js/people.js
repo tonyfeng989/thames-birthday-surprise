@@ -130,7 +130,11 @@
     var tex = faceTexture(o.facePhoto);
     if (!tex) { buildGeoFace(face, o); return; }
     // 小一圈的内层头壳只负责侧面体积，不能从透明头像边缘露成“头顶圆盘”。
-    part(face, skullGeometry(0.275, o.faceProfile), skinMat(o.skin), 0, -0.015, -0.025, true);
+    // AI 头像已经包含完整的脸和发际线；其背后只需要深色发量体积，
+    // 否则透明边缘会露出一圈肤色圆壳，看起来像戴了面具。
+    var avatarBacking = o.avatarFace ? plain(o.hair || 0x241d1b, 0.94) : skinMat(o.skin);
+    part(face, skullGeometry(o.avatarFace ? 0.235 : 0.275, o.faceProfile),
+      avatarBacking, 0, -0.015, -0.055, true);
     var mat = new THREE.MeshBasicMaterial({
       map: tex, transparent: true, alphaTest: 0.025, depthWrite: true,
       side: THREE.FrontSide, toneMapped: false, opacity: 1
@@ -146,7 +150,9 @@
   function buildAvatarHairDepth(head, o) {
     var hm = plain(o.hair || 0x241d1b, 0.94);
     var back = sph(head, 0.345, hm, 0, 0.05, -0.12, 24, true);
-    back.scale.set(o.bobHair ? 1.02 : 1.0, o.bobHair ? 1.08 : 0.88, 1.02);
+    var backScale = o.avatarBackScale || 1;
+    back.scale.set((o.bobHair ? 1.02 : 1.0) * backScale,
+      (o.bobHair ? 1.08 : 0.88) * backScale, 1.02 * backScale);
     if (o.bobHair) {
       [-1, 1].forEach(function (s) {
         var side = sph(head, 0.135, hm, s * 0.285, -0.24, -0.10, 14, true);

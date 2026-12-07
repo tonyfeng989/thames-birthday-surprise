@@ -1298,33 +1298,38 @@
       {
         name: '卷福', x: -10.8, z: 8.0, dir: 1, speed: 0.34,
         look: { skin: 0xefc7ab, brow: 0x2b211d, hair: 0x30251f, top: 0x39414c, pants: 0x2d323b,
-                shoes: 0x3a3029, shoulder: 0.42, waist: 0.38, legR: 0.15 },
+                shoes: 0x3a3029, shoulder: 0.37, waist: 0.30, legR: 0.13, headScale: 0.90,
+                facePhoto: 'photos/avatar-benedict-ai.png', avatarFace: true, avatarW: 0.78, avatarH: 0.80 },
         lines: ['`你好啊，我的华生今天休假。`', '`这栋房子的线索……咳，我是说，风景真不错。`', '`要来张合影吗？我保证这次不推理。`'],
         accessory: 'scarf'
       },
       {
         name: '抖森', x: -6.4, z: 9.45, dir: -1, speed: 0.28,
-        look: { skin: 0xf0c8ab, brow: 0x6b5334, hair: 0xa9844b, top: 0x355472, pants: 0x2b3c52,
-                shoes: 0x463a31, shoulder: 0.41, waist: 0.36, legR: 0.145 },
+        look: { skin: 0xf0c8ab, brow: 0x6b5334, hair: 0x8a633a, top: 0x355472, pants: 0x2b3c52,
+                shoes: 0x463a31, shoulder: 0.355, waist: 0.29, legR: 0.125, headScale: 0.90,
+                facePhoto: 'photos/avatar-tom-ai.png', avatarFace: true, avatarW: 0.76, avatarH: 0.80 },
         lines: ['`莎士比亚说，夏天永远不会太短。`', '`你的笑容比泰晤士河的夕阳还好看。`', '`拍照？我很乐意当你的背景板。`'],
-        accessory: 'shades'
+        accessory: null
       },
       {
         name: '艾玛', x: 6.4, z: 9.45, dir: 1, speed: 0.31,
-        look: { skin: 0xf3cdb2, brow: 0x5b3a2c, hair: 0x6b462d, longHair: true, top: 0xc4a77a,
+        look: { skin: 0xf3cdb2, brow: 0x5b3a2c, hair: 0x6b462d, bobHair: true, top: 0xc4a77a,
                 pants: 0x3d414c, skirt: 0xc4a77a, shoes: 0x5a4538, shoulder: 0.29, waist: 0.26,
-                legR: 0.112, smileTeeth: true },
+                legR: 0.112, headScale: 0.88, smileTeeth: true,
+                facePhoto: 'photos/avatar-emma-ai.png', avatarFace: true, avatarW: 0.78, avatarH: 0.76,
+                avatarBackScale: 0.82 },
         lines: ['`今天的伦敦有点冷，不过有你在就暖和啦。`', '`我最喜欢这条河边的步道了。`', '`来，我们拍一张留作纪念！`'],
         accessory: 'bag'
       },
       {
         name: '彭于晏', x: 10.8, z: 8.0, dir: -1, speed: 0.3,
         look: { skin: 0xe0ac86, brow: 0x241c17, hair: 0x191614, top: 0x3c424b, pants: 0x2b2f37,
-                shoes: 0x3a322b, shoulder: 0.47, waist: 0.38, legR: 0.155 },
+                shoes: 0x3a322b, shoulder: 0.39, waist: 0.31, legR: 0.135, headScale: 0.90,
+                facePhoto: 'photos/avatar-eddie-ai.png', avatarFace: true, avatarW: 0.76, avatarH: 0.80 },
         lines: ['`嗨！刚沿着泰晤士河跑完步，这边的风真舒服。`',
                 '`要不要一起拍张照？回头我请你喝杯咖啡当谢礼。`',
                 '`保持好心情比什么都重要，来，笑一个！`'],
-        accessory: 'cap'
+        accessory: null
       }
     ];
     H.stars = [];
