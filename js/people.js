@@ -1,17 +1,60 @@
-/* 人物建模：AI 身份保留头像 + 写实人体比例/服装 + 带关节的自然动作。
-   主角头像由真人参考照生成，再贴合到弧形头壳；侧后方用同色头发体积补足深度。 */
+/* 人物建模：身份纹理驱动的全 3D 头模 + 写实人体比例/服装 + 带关节的自然动作。
+   头像只作为皮肤纹理来源，实际轮廓、鼻梁、眼窝、颧骨、嘴唇和下颌均由网格承担。 */
 (function () {
   'use strict';
   var H = window.HOUSE;
 
   var faceTexCache = {};
-  function faceTexture(src) {
+  function cssColor(hex) {
+    return '#' + ('000000' + Number(hex || 0).toString(16)).slice(-6);
+  }
+  function faceTexture(src, skin) {
     if (!src) return null;
-    if (faceTexCache[src]) return faceTexCache[src];
-    var t = new THREE.TextureLoader().load(src);
+    var key = src + ':' + skin;
+    if (faceTexCache[key]) return faceTexCache[key];
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = 1024;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = cssColor(skin);
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    var glow = ctx.createRadialGradient(512, 470, 80, 512, 500, 620);
+    glow.addColorStop(0, 'rgba(255,238,222,0.12)');
+    glow.addColorStop(0.7, 'rgba(126,72,52,0.025)');
+    glow.addColorStop(1, 'rgba(80,44,34,0.08)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    var t = new THREE.CanvasTexture(cv);
     t.encoding = THREE.sRGBEncoding;
-    t.minFilter = THREE.LinearFilter;
-    faceTexCache[src] = t;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    var img = new Image();
+    img.onload = function () {
+      var feather = document.createElement('canvas');
+      feather.width = feather.height = cv.width;
+      var fctx = feather.getContext('2d');
+      fctx.drawImage(img, 0, 0, cv.width, cv.height);
+      // 只保留中央五官与肤色信息，头像外轮廓在脸颊/额头处渐隐进基础皮肤。
+      // 这样身份特征属于头模的 albedo，而不是一张带轮廓的照片头。
+      var pixels = fctx.getImageData(0, 0, cv.width, cv.height);
+      var data = pixels.data;
+      for (var py = 0; py < cv.height; py++) {
+        for (var px = 0; px < cv.width; px++) {
+          var dx = (px - cv.width * 0.5) / (cv.width * 0.35);
+          var dy = (py - cv.height * 0.51) / (cv.height * 0.43);
+          var d = Math.sqrt(dx * dx + dy * dy);
+          var mask = H.clamp((1.0 - d) / 0.24, 0, 1);
+          mask = mask * mask * (3 - 2 * mask);
+          data[(py * cv.width + px) * 4 + 3] *= mask;
+        }
+      }
+      fctx.putImageData(pixels, 0, 0);
+      ctx.drawImage(feather, 0, 0);
+      t.needsUpdate = true;
+      t.userData.ready = true;
+    };
+    img.src = src;
+    t.userData = { ready: false, source: src };
+    faceTexCache[key] = t;
     return t;
   }
 
@@ -103,7 +146,23 @@
       var cheek = 1 + (profile.cheek || 0) * Math.exp(-Math.pow((t - 0.48) / 0.2, 2));
       x *= jaw * cheek * (profile.width || 1);
       z *= (0.93 + 0.07 * t) * (profile.depth || 1);
-      if (z > 0) z *= 1.02;
+      if (z > 0) {
+        z *= 1.02;
+        if (profile.sculpted) {
+          var nx = x / r, ny = y / r;
+          function gauss(cx, cy, sx, sy) {
+            return Math.exp(-Math.pow((nx - cx) / sx, 2) - Math.pow((ny - cy) / sy, 2));
+          }
+          z += r * (profile.noseDepth || 0.18) * gauss(0, -0.04, 0.13, 0.34);
+          z += r * (profile.noseTip || 0.075) * gauss(0, -0.20, 0.18, 0.14);
+          z -= r * (profile.socketDepth || 0.035) *
+            (gauss(-0.38, 0.08, 0.24, 0.16) + gauss(0.38, 0.08, 0.24, 0.16));
+          z += r * (profile.cheekDepth || 0.035) *
+            (gauss(-0.47, -0.12, 0.28, 0.24) + gauss(0.47, -0.12, 0.28, 0.24));
+          z += r * (profile.lipDepth || 0.028) * gauss(0, -0.43, 0.32, 0.11);
+          z += r * (profile.chinDepth || 0.025) * gauss(0, -0.68, 0.32, 0.17);
+        }
+      }
       y *= 1.08 * (profile.length || 1);
       p.setXYZ(i, x, y, z);
     }
@@ -125,26 +184,40 @@
     return g;
   }
 
-  // ---------- AI 身份保留头像：透明 PNG 贴合弧形头壳 ----------
+  function gameHeadGeometry(r, profile) {
+    var g = skullGeometry(r, profile);
+    var p = g.attributes.position;
+    var uv = g.attributes.uv;
+    for (var i = 0; i < p.count; i++) {
+      var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      // 按头部方位角连续展开，正脸位于纹理中央，侧脸逐渐采样到头像边缘。
+      // 后脑最终落在纯肤色边缘，再由立体头发覆盖，不会产生耳前直线接缝。
+      var theta = Math.atan2(x, z);
+      uv.setXY(i,
+        H.clamp(0.5 + (theta / Math.PI) * 0.90, 0.025, 0.975),
+        H.clamp(0.5 + y / (r * 2.52), 0.045, 0.955));
+    }
+    uv.needsUpdate = true;
+    return g;
+  }
+
+  // ---------- GTA 式身份头模：纹理贴在完整头骨上，而不是放一张脸部平面 ----------
   function buildPhotoFace(face, o) {
-    var tex = faceTexture(o.facePhoto);
+    var tex = faceTexture(o.facePhoto, o.skin);
     if (!tex) { buildGeoFace(face, o); return; }
-    // 小一圈的内层头壳只负责侧面体积，不能从透明头像边缘露成“头顶圆盘”。
-    // AI 头像已经包含完整的脸和发际线；其背后只需要深色发量体积，
-    // 否则透明边缘会露出一圈肤色圆壳，看起来像戴了面具。
-    var avatarBacking = o.avatarFace ? plain(o.hair || 0x241d1b, 0.94) : skinMat(o.skin);
-    part(face, skullGeometry(o.avatarFace ? 0.235 : 0.275, o.faceProfile),
-      avatarBacking, 0, -0.015, -0.055, true);
-    var mat = new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, alphaTest: 0.025, depthWrite: true,
-      side: THREE.FrontSide, toneMapped: false, opacity: 1
+    var mat = new THREE.MeshStandardMaterial({
+      map: tex, color: 0xffffff, roughness: 0.66, metalness: 0,
+      side: THREE.FrontSide
     });
-    var shell = part(face, curvedFace(o.avatarW || 0.66, o.avatarH || 0.70, 0.105), mat, 0, 0.018, 0.337, false);
-    shell.renderOrder = 2;
+    var profile = Object.assign({}, o.faceProfile || {}, { sculpted: true });
+    var headMesh = part(face, gameHeadGeometry(0.335, profile), mat, 0, 0, 0, true);
+    headMesh.name = 'sculpted-game-head';
     [-1, 1].forEach(function (s) {
-      sph(face, 0.062, skinMat(o.skin), s * 0.315, -0.02, -0.02, 12, false);
+      var ear = sph(face, 0.062, skinMat(o.skin), s * 0.315, -0.02, -0.015, 18, true);
+      ear.scale.set(0.58, 1.02, 0.48);
     });
-    face.userData.photoShell = shell;
+    face.userData.photoShell = headMesh;
+    face.userData.sculptedHead = headMesh;
   }
 
   function buildAvatarHairDepth(head, o) {
@@ -153,11 +226,35 @@
     var backScale = o.avatarBackScale || 1;
     back.scale.set((o.bobHair ? 1.02 : 1.0) * backScale,
       (o.bobHair ? 1.08 : 0.88) * backScale, 1.02 * backScale);
+    var crown = sph(head, 0.338, hm, 0, 0.19, -0.025, 26, true);
+    crown.scale.set((o.bobHair ? 1.02 : 0.98) * backScale,
+      (o.bobHair ? 0.58 : 0.52) * backScale, 0.96 * backScale);
+    var topLock = sph(head, 0.10, hm, 0, 0.335, 0.155, 16, true);
+    topLock.scale.set(1.35, 0.64, 0.86);
     if (o.bobHair) {
       [-1, 1].forEach(function (s) {
         var side = sph(head, 0.135, hm, s * 0.285, -0.24, -0.10, 14, true);
         side.scale.set(0.92, 2.25, 0.86);
       });
+      for (var b = 0; b < 5; b++) {
+        var bobLock = sph(head, 0.105, hm, -0.19 + b * 0.095,
+          0.305 - Math.abs(b - 2) * 0.012, 0.13, 14, true);
+        bobLock.scale.set(0.78, 0.56, 0.72);
+        bobLock.rotation.z = (b - 2) * 0.08;
+      }
+    } else {
+      var style = o.hairStyle || 'short';
+      var count = style === 'curly' ? 11 : 7;
+      for (var i = 0; i < count; i++) {
+        var tx = -0.245 + (i % 6) * 0.098;
+        var row = Math.floor(i / 6);
+        var ty = 0.275 + row * 0.07 - Math.abs(tx) * 0.18;
+        var tz = 0.155 - row * 0.055;
+        var tuft = sph(head, style === 'curly' ? 0.105 : 0.09, hm, tx, ty, tz, 14, true);
+        tuft.scale.set(style === 'swept' ? 1.45 : 0.92,
+          style === 'curly' ? 0.88 : 0.58, 0.78);
+        tuft.rotation.z = style === 'swept' ? -0.32 : (i - count / 2) * 0.035;
+      }
     }
   }
 
@@ -372,9 +469,12 @@
 
     // ===== 躯干：曲面肩→腰→髋 =====
     var torso = part(body, torsoGeometry(shoulder, waist, torsoD, 0.86), topMat, 0, 1.44, 0, true);
-    // 肩部圆润过渡
-    var shoulderBall = sph(body, shoulder * 0.95, topMat, 0, 1.80, 0, 16, true);
-    shoulderBall.scale.y = 0.42;
+    // 左右独立的三角肌体积，替代横跨胸口的“大圆筒肩”。
+    [-1, 1].forEach(function (s) {
+      var deltoid = sph(body, shoulder * 0.34, topMat,
+        s * shoulder * 0.93, 1.77, 0, 18, true);
+      deltoid.scale.set(0.95, 0.82, torsoD * 0.92);
+    });
     // 腰线 / 皮带
     cyl(body, waist * 1.05, waist * 1.05, 0.075, plain(0x2a2723, 0.7), 0, 1.045, 0, 18, false);
     box(body, 0.075, 0.055, 0.03, plain(0xb99a5e, 0.35, 0.75), 0, 1.045, front * 0.72, false);
@@ -645,12 +745,13 @@
   H.createGirl = function () {
     return H.createPerson({
       skin: 0xebba9d, brow: 0x4a3128, eye: 0x3a2a22,
-      hair: 0x241d1b, hairHi: 0x2f2622, bobHair: true,
+      hair: 0x241d1b, hairHi: 0x2f2622, bobHair: true, hairStyle: 'bob',
       facePhoto: 'photos/avatar-her-ai.png', avatarFace: true, avatarW: 0.78, avatarH: 0.80,
       // 按参考照片提取：柔和圆椭圆脸、较宽颧部、杏眼、圆鼻尖、丰满微嘟唇。
       faceW: 0.99, faceH: 1.01, faceD: 0.98,
       faceProfile: {
-        jaw: 0.77, cheek: 0.075, width: 1.02, length: 0.98, depth: 0.98,
+        sculpted: true, jaw: 0.77, cheek: 0.075, width: 1.02, length: 0.98, depth: 0.98,
+        noseDepth: 0.15, noseTip: 0.065, socketDepth: 0.028, cheekDepth: 0.042,
         eyeGap: 0.129, eyeY: 0.018, eyeW: 1.16, eyeH: 1.02, eyeSlant: 0.048, gaze: 0.006,
         browSlant: -0.025, noseW: 1.12, noseLen: 0.93,
         lipW: 1.00, lipFull: 1.06, pout: true, mouthY: -0.145,
@@ -664,12 +765,13 @@
   };
   H.createBoy = function () {
     return H.createPerson({
-      skin: 0xe3ae8f, brow: 0x2f2723, eye: 0x2d2522, hair: 0x211d1b,
+      skin: 0xe3ae8f, brow: 0x2f2723, eye: 0x2d2522, hair: 0x211d1b, hairStyle: 'short',
       facePhoto: 'photos/avatar-him-ai.png', avatarFace: true, avatarW: 0.76, avatarH: 0.80,
       // 按参考照片提取：较宽的软方脸、厚直眉、窄长眼、宽鼻和自然中性唇。
       faceW: 1.05, faceH: 0.99, faceD: 1.01,
       faceProfile: {
-        jaw: 0.82, cheek: 0.05, width: 1.04, length: 0.97, depth: 1.01,
+        sculpted: true, jaw: 0.82, cheek: 0.05, width: 1.04, length: 0.97, depth: 1.01,
+        noseDepth: 0.18, noseTip: 0.075, socketDepth: 0.034, cheekDepth: 0.038,
         eyeGap: 0.126, eyeY: 0.014, eyeW: 1.02, eyeH: 0.78, eyeSlant: -0.018,
         browStraight: true, browSlant: -0.01, noseW: 1.20, noseLen: 0.98,
         lipW: 1.02, lipFull: 0.80, pout: false, mouthY: -0.144,
