@@ -5,56 +5,15 @@
   var H = window.HOUSE;
 
   var faceTexCache = {};
-  function cssColor(hex) {
-    return '#' + ('000000' + Number(hex || 0).toString(16)).slice(-6);
-  }
-  function faceTexture(src, skin) {
+  function faceTexture(src) {
     if (!src) return null;
-    var key = src + ':' + skin;
-    if (faceTexCache[key]) return faceTexCache[key];
-    var cv = document.createElement('canvas');
-    cv.width = cv.height = 1024;
-    var ctx = cv.getContext('2d');
-    ctx.fillStyle = cssColor(skin);
-    ctx.fillRect(0, 0, cv.width, cv.height);
-    var glow = ctx.createRadialGradient(512, 470, 80, 512, 500, 620);
-    glow.addColorStop(0, 'rgba(255,238,222,0.12)');
-    glow.addColorStop(0.7, 'rgba(126,72,52,0.025)');
-    glow.addColorStop(1, 'rgba(80,44,34,0.08)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, cv.width, cv.height);
-    var t = new THREE.CanvasTexture(cv);
+    if (faceTexCache[src]) return faceTexCache[src];
+    var t = new THREE.TextureLoader().load(src, function () { t.userData.ready = true; });
     t.encoding = THREE.sRGBEncoding;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.magFilter = THREE.LinearFilter;
-    var img = new Image();
-    img.onload = function () {
-      var feather = document.createElement('canvas');
-      feather.width = feather.height = cv.width;
-      var fctx = feather.getContext('2d');
-      fctx.drawImage(img, 0, 0, cv.width, cv.height);
-      // 只保留中央五官与肤色信息，头像外轮廓在脸颊/额头处渐隐进基础皮肤。
-      // 这样身份特征属于头模的 albedo，而不是一张带轮廓的照片头。
-      var pixels = fctx.getImageData(0, 0, cv.width, cv.height);
-      var data = pixels.data;
-      for (var py = 0; py < cv.height; py++) {
-        for (var px = 0; px < cv.width; px++) {
-          var dx = (px - cv.width * 0.5) / (cv.width * 0.35);
-          var dy = (py - cv.height * 0.51) / (cv.height * 0.43);
-          var d = Math.sqrt(dx * dx + dy * dy);
-          var mask = H.clamp((1.0 - d) / 0.24, 0, 1);
-          mask = mask * mask * (3 - 2 * mask);
-          data[(py * cv.width + px) * 4 + 3] *= mask;
-        }
-      }
-      fctx.putImageData(pixels, 0, 0);
-      ctx.drawImage(feather, 0, 0);
-      t.needsUpdate = true;
-      t.userData.ready = true;
-    };
-    img.src = src;
     t.userData = { ready: false, source: src };
-    faceTexCache[key] = t;
+    faceTexCache[src] = t;
     return t;
   }
 
@@ -203,17 +162,49 @@
 
   // ---------- GTA 式身份头模：纹理贴在完整头骨上，而不是放一张脸部平面 ----------
   function buildPhotoFace(face, o) {
-    var tex = faceTexture(o.facePhoto, o.skin);
-    if (!tex) { buildGeoFace(face, o); return; }
-    var mat = new THREE.MeshStandardMaterial({
-      map: tex, color: 0xffffff, roughness: 0.66, metalness: 0,
-      side: THREE.FrontSide
+    var data = window.FACE_MESH_DATA;
+    var points = data && data.faces && data.faces[o.faceKey];
+    if (!points || !data.triangles) { buildGeoFace(face, o); return; }
+    var tex = faceTexture(o.facePhoto);
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    points.forEach(function (p) {
+      minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+      minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
     });
-    var profile = Object.assign({}, o.faceProfile || {}, { sculpted: true });
-    var headMesh = part(face, gameHeadGeometry(0.335, profile), mat, 0, 0, 0, true);
-    headMesh.name = 'sculpted-game-head';
+    var cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
+    var targetW = o.faceMeshW || 0.53;
+    var scale = targetW / (maxX - minX);
+    var positions = [], uvs = [];
+    points.forEach(function (p) {
+      positions.push((p[0] - cx) * scale, (cy - p[1]) * scale,
+        0.34 - p[2] * scale * 0.55);
+      uvs.push(p[0], 1 - p[1]);
+    });
+    var indices = [];
+    data.triangles.forEach(function (tri) {
+      var a = tri[0], b = tri[1], c = tri[2];
+      var ax = positions[a * 3], ay = positions[a * 3 + 1];
+      var bx = positions[b * 3], by = positions[b * 3 + 1];
+      var cx2 = positions[c * 3], cy2 = positions[c * 3 + 1];
+      if ((bx - ax) * (cy2 - ay) - (by - ay) * (cx2 - ax) < 0) indices.push(a, c, b);
+      else indices.push(a, b, c);
+    });
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    var mat = new THREE.MeshStandardMaterial({
+      map: tex, color: 0xffffff, roughness: 0.72, metalness: 0,
+      transparent: true, alphaTest: 0.035, side: THREE.FrontSide
+    });
+    var skullProfile = Object.assign({}, o.faceProfile || {}, { sculpted: false });
+    part(face, skullGeometry(0.25, skullProfile), skinMat(o.skin), 0, 0.01, -0.045, true);
+    var headMesh = part(face, geo, mat, 0, 0, 0, true);
+    headMesh.name = 'landmark-face-mesh';
     [-1, 1].forEach(function (s) {
-      var ear = sph(face, 0.062, skinMat(o.skin), s * 0.315, -0.02, -0.015, 18, true);
+      var ear = sph(face, 0.048, skinMat(o.skin), s * 0.252, -0.025, -0.018, 18, true);
       ear.scale.set(0.58, 1.02, 0.48);
     });
     face.userData.photoShell = headMesh;
@@ -222,39 +213,19 @@
 
   function buildAvatarHairDepth(head, o) {
     var hm = plain(o.hair || 0x241d1b, 0.94);
-    var back = sph(head, 0.345, hm, 0, 0.05, -0.12, 24, true);
+    var back = sph(head, 0.315, hm, 0, 0.045, -0.12, 28, true);
     var backScale = o.avatarBackScale || 1;
-    back.scale.set((o.bobHair ? 1.02 : 1.0) * backScale,
-      (o.bobHair ? 1.08 : 0.88) * backScale, 1.02 * backScale);
-    var crown = sph(head, 0.338, hm, 0, 0.19, -0.025, 26, true);
-    crown.scale.set((o.bobHair ? 1.02 : 0.98) * backScale,
-      (o.bobHair ? 0.58 : 0.52) * backScale, 0.96 * backScale);
-    var topLock = sph(head, 0.10, hm, 0, 0.335, 0.155, 16, true);
-    topLock.scale.set(1.35, 0.64, 0.86);
+    back.scale.set((o.bobHair ? 1.04 : 1.0) * backScale,
+      (o.bobHair ? 1.12 : 0.96) * backScale, 1.03 * backScale);
+    var cap = part(head,
+      new THREE.SphereGeometry(0.322, 32, 14, 0, Math.PI * 2, 0, Math.PI * 0.43),
+      hm, 0, 0.02, 0.015, true);
+    cap.scale.set((o.bobHair ? 1.04 : 1.0) * backScale, 1, 1.02 * backScale);
     if (o.bobHair) {
       [-1, 1].forEach(function (s) {
-        var side = sph(head, 0.135, hm, s * 0.285, -0.24, -0.10, 14, true);
-        side.scale.set(0.92, 2.25, 0.86);
+        var side = sph(head, 0.112, hm, s * 0.276, -0.20, -0.08, 18, true);
+        side.scale.set(0.82, 2.35, 0.82);
       });
-      for (var b = 0; b < 5; b++) {
-        var bobLock = sph(head, 0.105, hm, -0.19 + b * 0.095,
-          0.305 - Math.abs(b - 2) * 0.012, 0.13, 14, true);
-        bobLock.scale.set(0.78, 0.56, 0.72);
-        bobLock.rotation.z = (b - 2) * 0.08;
-      }
-    } else {
-      var style = o.hairStyle || 'short';
-      var count = style === 'curly' ? 11 : 7;
-      for (var i = 0; i < count; i++) {
-        var tx = -0.245 + (i % 6) * 0.098;
-        var row = Math.floor(i / 6);
-        var ty = 0.275 + row * 0.07 - Math.abs(tx) * 0.18;
-        var tz = 0.155 - row * 0.055;
-        var tuft = sph(head, style === 'curly' ? 0.105 : 0.09, hm, tx, ty, tz, 14, true);
-        tuft.scale.set(style === 'swept' ? 1.45 : 0.92,
-          style === 'curly' ? 0.88 : 0.58, 0.78);
-        tuft.rotation.z = style === 'swept' ? -0.32 : (i - count / 2) * 0.035;
-      }
     }
   }
 
@@ -550,7 +521,7 @@
 
     // ===== 头 =====
     var head = new THREE.Group();
-    head.position.set(0, 2.14, 0);
+    head.position.set(0, 2.10, 0);
     head.scale.setScalar(o.headScale || 0.72);
     body.add(head);
     var face = new THREE.Group();
@@ -570,7 +541,7 @@
       armL: armL.arm, armR: armR.arm,
       elbowL: armL.elbow, elbowR: armR.elbow,
       head: head, face: face, torso: torso,
-      baseHeadY: 2.14,
+      baseHeadY: 2.10,
       cur: {}, mode: 'idle', gaitPhase: 0, motionSpeed: 0
     };
     return root;
@@ -612,7 +583,7 @@
     // 步态由真实移动速度推进，不再原地按绝对时间机械摆动。
     // 起步会逐渐放大步幅，停下会自然收腿，NPC 与玩家也不会完全同频。
     var speed = H.clamp(u.motionSpeed || 0, 0, 4.5);
-    if (mode === 'walk') u.gaitPhase += (dt || 0.016) * (4.7 + speed * 1.18);
+    if (mode === 'walk') u.gaitPhase += (dt || 0.016) * (4.15 + speed * 0.88);
     var ph = mode === 'walk' ? u.gaitPhase : t * 1.35;
     var s = Math.sin(ph), s2 = Math.sin(ph + Math.PI);
     set(u, 'bodySide', 0, k);
@@ -621,29 +592,29 @@
       'armLy', 'armRy', 'elbowLz', 'elbowRz'].forEach(function (key) { set(u, key, 0, k); });
 
     if (mode === 'walk') {
-      var stride = 0.18 + Math.min(1, speed / 3.8) * 0.42;
+      var stride = 0.17 + Math.min(1, speed / 3.8) * 0.27;
       var liftL = Math.max(0, -s), liftR = Math.max(0, -s2);
       set(u, 'hipL', s * stride, k); set(u, 'hipR', s2 * stride, k);
-      set(u, 'hipLy', -s * 0.055, k); set(u, 'hipRy', -s2 * 0.055, k);
-      set(u, 'hipLz', -s * 0.035, k); set(u, 'hipRz', -s2 * 0.035, k);
-      set(u, 'kneeL', liftL * (0.48 + stride * 0.45) + 0.035, k);
-      set(u, 'kneeR', liftR * (0.48 + stride * 0.45) + 0.035, k);
+      set(u, 'hipLy', -s * 0.026, k); set(u, 'hipRy', -s2 * 0.026, k);
+      set(u, 'hipLz', -s * 0.016, k); set(u, 'hipRz', -s2 * 0.016, k);
+      set(u, 'kneeL', liftL * (0.34 + stride * 0.30) + 0.025, k);
+      set(u, 'kneeR', liftR * (0.34 + stride * 0.30) + 0.025, k);
       // 脚掌在摆动末端抬脚尖，着地前回正，避免木偶式平脚滑行。
-      set(u, 'footL', -liftL * 0.34 + Math.max(0, s) * 0.10, k);
-      set(u, 'footR', -liftR * 0.34 + Math.max(0, s2) * 0.10, k);
-      set(u, 'footLz', -s * 0.018, k); set(u, 'footRz', -s2 * 0.018, k);
-      set(u, 'armL', -s * stride * 0.82, k); set(u, 'armR', s * stride * 0.82, k);
-      set(u, 'armLy', s * 0.075, k); set(u, 'armRy', s2 * 0.075, k);
-      set(u, 'armLz', 0.075 + s * 0.018, k); set(u, 'armRz', -0.075 + s * 0.018, k);
-      set(u, 'elbowL', -0.24 - Math.max(0, s) * 0.24, k);
-      set(u, 'elbowR', -0.24 - Math.max(0, -s) * 0.24, k);
-      set(u, 'elbowLz', -0.035, k); set(u, 'elbowRz', 0.035, k);
-      set(u, 'bodyY', Math.abs(Math.sin(ph)) * (0.012 + stride * 0.035), k);
-      set(u, 'bodySide', s * 0.024, k);
-      set(u, 'bodyZ', s * 0.036, k); set(u, 'bodyX', 0.018 + speed * 0.005, k);
-      set(u, 'bodyYaw', -s * 0.060, k);
-      set(u, 'headY', u.baseHeadY - 0.01, k);
-      set(u, 'headX', -0.018, k); set(u, 'headYaw', -s * 0.035, k);
+      set(u, 'footL', -liftL * 0.22 + Math.max(0, s) * 0.06, k);
+      set(u, 'footR', -liftR * 0.22 + Math.max(0, s2) * 0.06, k);
+      set(u, 'footLz', -s * 0.008, k); set(u, 'footRz', -s2 * 0.008, k);
+      set(u, 'armL', -s * stride * 0.80, k); set(u, 'armR', s * stride * 0.80, k);
+      set(u, 'armLy', s * 0.032, k); set(u, 'armRy', s2 * 0.032, k);
+      set(u, 'armLz', 0.065 + s * 0.010, k); set(u, 'armRz', -0.065 + s * 0.010, k);
+      set(u, 'elbowL', -0.21 - Math.max(0, s) * 0.14, k);
+      set(u, 'elbowR', -0.21 - Math.max(0, -s) * 0.14, k);
+      set(u, 'elbowLz', -0.018, k); set(u, 'elbowRz', 0.018, k);
+      set(u, 'bodyY', Math.abs(Math.sin(ph)) * (0.006 + stride * 0.016), k);
+      set(u, 'bodySide', s * 0.011, k);
+      set(u, 'bodyZ', s * 0.014, k); set(u, 'bodyX', 0.01 + speed * 0.0025, k);
+      set(u, 'bodyYaw', -s * 0.026, k);
+      set(u, 'headY', u.baseHeadY - 0.004, k);
+      set(u, 'headX', -0.008, k); set(u, 'headYaw', -s * 0.014, k);
     } else if (mode === 'sit') {
       // 大腿近水平、小腿垂直：髋落在 0.58m（沙发坐垫附近），鞋底正好贴地。
       // headY 不再额外下沉，否则头会相对躯干「缩进去」两次。
@@ -746,7 +717,7 @@
     return H.createPerson({
       skin: 0xebba9d, brow: 0x4a3128, eye: 0x3a2a22,
       hair: 0x241d1b, hairHi: 0x2f2622, bobHair: true, hairStyle: 'bob',
-      facePhoto: 'photos/avatar-her-ai.png', avatarFace: true, avatarW: 0.78, avatarH: 0.80,
+      facePhoto: 'photos/avatar-her-ai.png', faceKey: 'her', avatarFace: true,
       // 按参考照片提取：柔和圆椭圆脸、较宽颧部、杏眼、圆鼻尖、丰满微嘟唇。
       faceW: 0.99, faceH: 1.01, faceD: 0.98,
       faceProfile: {
@@ -760,13 +731,13 @@
       lip: 0xc85e61, socket: 0xd9a68e,
       top: 0x2c323c, collar: 0x353b46, turtleneck: true, cuff: 0x353b46,
       pants: 0x3c4452, shoes: 0x4a3a34, torsoD: 0.76,
-      shoulder: 0.265, waist: 0.225, hipWidth: 0.165, legR: 0.096, headScale: 0.82
+      shoulder: 0.265, waist: 0.225, hipWidth: 0.165, legR: 0.096, headScale: 0.60
     });
   };
   H.createBoy = function () {
     return H.createPerson({
       skin: 0xe3ae8f, brow: 0x2f2723, eye: 0x2d2522, hair: 0x211d1b, hairStyle: 'short',
-      facePhoto: 'photos/avatar-him-ai.png', avatarFace: true, avatarW: 0.76, avatarH: 0.80,
+      facePhoto: 'photos/avatar-him-ai.png', faceKey: 'him', avatarFace: true,
       // 按参考照片提取：较宽的软方脸、厚直眉、窄长眼、宽鼻和自然中性唇。
       faceW: 1.05, faceH: 0.99, faceD: 1.01,
       faceProfile: {
@@ -780,7 +751,7 @@
       lip: 0x9c5a5c, socket: 0xd09b82,
       top: 0x394554, pants: 0x3e4757, shoes: 0x4b4038, torsoD: 0.88,
       shoulder: 0.365, waist: 0.295, hipWidth: 0.175, legR: 0.122,
-      apron: 0x8fa6ae, watch: true, headScale: 0.80
+      apron: 0x8fa6ae, watch: true, headScale: 0.60
     });
   };
 })();
