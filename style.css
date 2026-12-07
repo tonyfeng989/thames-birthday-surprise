@@ -210,6 +210,47 @@ body {
 .album-caption{margin:14px 0 16px;color:#6a5747;font-size:15px;letter-spacing:1px;font-family:serif}
 .photo-img{display:none;width:100%;height:190px;object-fit:cover;border-radius:3px;margin:6px 0 10px;box-shadow:0 4px 14px rgba(0,0,0,.22)}
 
+/* 房间彩蛋：每个互动都有对应的可见内容，而不是只弹一行文字 */
+#egg-overlay{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(20,22,32,.68);backdrop-filter:blur(8px);animation:eggFade .25s ease-out}
+.egg-card{position:relative;width:min(92vw,540px);padding:24px 28px 28px;border-radius:28px;text-align:center;background:linear-gradient(160deg,#fffaf1,#f7e9e7);box-shadow:0 32px 90px rgba(0,0,0,.42);overflow:hidden;animation:eggPop .42s cubic-bezier(.2,.85,.3,1.2)}
+.egg-x{position:absolute;right:15px;top:12px;z-index:3;width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.72);color:#6d5860;font-size:25px;line-height:30px;cursor:pointer}
+.egg-kicker{margin-top:16px;color:#bd718a;font-size:10px;font-weight:800;letter-spacing:3px}
+.egg-card h2{margin:7px 0 8px;color:#704856;font:700 25px/1.25 Georgia,"Songti SC",serif}
+.egg-card>p{max-width:430px;margin:0 auto 20px;color:#785f65;font-size:14px;line-height:1.8}
+.egg-visual{position:relative;height:255px;margin:-24px -28px 0;overflow:hidden;background:linear-gradient(#a7c8dd,#f7d8b5)}
+@keyframes eggFade{from{opacity:0}to{opacity:1}}
+@keyframes eggPop{from{opacity:0;transform:translateY(22px) scale(.9)}to{opacity:1;transform:none}}
+
+/* 卧室晨光与真实合影 */
+.egg-morning .egg-visual{background:linear-gradient(160deg,#8db8d6 0%,#ffd0a7 58%,#f6b8ae 100%)}
+.egg-sun{position:absolute;width:110px;height:110px;border-radius:50%;right:36px;top:25px;background:#fff0b2;box-shadow:0 0 0 24px rgba(255,239,177,.14),0 0 55px #ffe6a2}
+.egg-window{position:absolute;left:34px;top:30px;width:205px;height:190px;border:10px solid #f7efe2;box-shadow:0 10px 25px rgba(74,59,54,.2)}
+.egg-window span{position:absolute;background:#f7efe2}.egg-window span:nth-child(1){left:50%;top:0;width:7px;height:100%}.egg-window span:nth-child(2){left:0;top:50%;height:7px;width:100%}.egg-window span:nth-child(3){left:-16px;bottom:-18px;width:237px;height:16px}.egg-window span:nth-child(4){right:-21px;top:-10px;width:20px;height:210px;background:#d9b7ad}
+.egg-photo{position:absolute;right:40px;bottom:17px;width:112px;padding:7px 7px 20px;background:#fff;transform:rotate(4deg);box-shadow:0 12px 25px rgba(40,30,30,.3)}.egg-photo img{display:block;width:100%;height:92px;object-fit:cover}
+
+/* 衣帽间礼服 */
+.egg-dress .egg-visual{background:radial-gradient(circle at 50% 20%,#fff7fb,#eadced 68%,#d6c1df)}
+.egg-sparkles{position:absolute;inset:25px 0 auto;color:#d3a451;font-size:27px;animation:eggTwinkle 1.6s ease-in-out infinite alternate}
+.egg-gown{position:absolute;left:50%;top:32px;transform:translateX(-50%);width:150px;height:190px}.egg-gown i{position:absolute;left:52px;top:0;width:46px;height:62px;background:linear-gradient(90deg,#b06c9f,#d99ac6,#9d5f91);clip-path:polygon(28% 0,72% 0,100% 100%,0 100%)}.egg-gown b{position:absolute;left:15px;top:54px;width:120px;height:130px;background:linear-gradient(110deg,#965785,#d998c2 50%,#875079);clip-path:polygon(32% 0,68% 0,100% 100%,0 100%);filter:drop-shadow(0 15px 12px rgba(71,42,69,.25))}
+.egg-swatches{position:absolute;right:24px;bottom:25px;display:flex;gap:6px}.egg-swatches i{width:20px;height:20px;border-radius:50%;background:#945579;border:2px solid #fff}.egg-swatches i:nth-child(2){background:#d9a36d}.egg-swatches i:nth-child(3){background:#3c556e}.egg-swatches i:nth-child(4){background:#efe4d4}
+@keyframes eggTwinkle{to{opacity:.45;transform:scale(.94)}}
+
+/* 书房情书 */
+.egg-book .egg-visual{display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#9b7354,#5d4130)}
+.egg-open-book{display:flex;width:420px;max-width:86%;height:195px;filter:drop-shadow(0 16px 15px rgba(0,0,0,.35));perspective:800px}.egg-open-book>div{flex:1;padding:30px 24px;background:#fff9e9;color:#725c45;text-align:left;border:1px solid #e4d5b8}.egg-open-book>div:first-child{transform:rotateY(7deg);transform-origin:right;border-radius:7px 0 0 7px}.egg-open-book>div:last-child{transform:rotateY(-7deg);transform-origin:left;border-radius:0 7px 7px 0}.egg-open-book span{display:block;margin-bottom:15px;color:#b87873;font:700 15px Georgia,serif}.egg-open-book b{font:12px/1.9 "Songti SC",serif}
+
+/* 阳台星空祝福 */
+.egg-star .egg-visual{background:linear-gradient(#07132f,#243b6b 70%,#815f77)}
+.egg-night{position:absolute;inset:0}.egg-night>i{position:absolute;width:4px;height:4px;border-radius:50%;background:#fff8c8;box-shadow:0 0 9px #fff}.egg-night>i:nth-child(1){left:8%;top:18%}.egg-night>i:nth-child(2){left:17%;top:54%}.egg-night>i:nth-child(3){left:29%;top:27%}.egg-night>i:nth-child(4){left:40%;top:12%}.egg-night>i:nth-child(5){left:53%;top:42%}.egg-night>i:nth-child(6){left:64%;top:19%}.egg-night>i:nth-child(7){left:74%;top:59%}.egg-night>i:nth-child(8){left:83%;top:29%}.egg-night>i:nth-child(9){left:92%;top:14%}.egg-night>i:nth-child(10){left:45%;top:72%}.egg-night strong{position:absolute;left:50%;top:51%;transform:translate(-50%,-50%);z-index:2;color:#fff6bf;font:700 28px/1.35 Georgia,"Songti SC",serif;text-shadow:0 0 18px rgba(255,238,155,.75);letter-spacing:5px}.egg-moon{position:absolute;right:35px;top:27px;width:62px;height:62px;border-radius:50%;background:#fff0b5;box-shadow:0 0 35px rgba(255,239,176,.5)}
+
+/* 露台生日蛋糕 */
+.egg-candle .egg-visual{background:linear-gradient(#243b53,#6c566b 58%,#c08378)}
+.egg-cake{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:230px;height:220px}.egg-layer{position:absolute;left:20px;bottom:23px;width:190px;height:78px;border-radius:10px 10px 22px 22px;background:linear-gradient(90deg,#e5a2ae,#ffc8c8,#dc8fa4)}.egg-icing{position:absolute;left:20px;bottom:87px;width:190px;height:30px;border-radius:50%;background:#fff2df;z-index:2}.egg-plate{position:absolute;left:0;bottom:12px;width:230px;height:22px;border-radius:50%;background:#dce7e8}.egg-candles{position:absolute;left:65px;bottom:110px;display:flex;gap:26px;z-index:3}.egg-candles i{width:10px;height:55px;background:repeating-linear-gradient(45deg,#ffe59b 0 6px,#e8758e 6px 12px)}.egg-flames{position:absolute;left:62px;bottom:169px;display:flex;gap:24px;z-index:4}.egg-flames i{width:14px;height:24px;border-radius:60% 40% 65% 35%;background:#fff6aa;box-shadow:0 0 13px #ff9a3d;animation:eggFlame .55s ease-in-out infinite alternate;transform-origin:bottom}.egg-flames i:nth-child(2){animation-delay:.2s}.egg-flames i:nth-child(3){animation-delay:.35s}@keyframes eggFlame{to{transform:rotate(7deg) scale(.83)}}
+
+/* 娱乐室唱片和动态均衡器 */
+.egg-music .egg-visual{background:radial-gradient(circle at center,#422f67,#15172d 70%)}
+.egg-record{position:absolute;left:50%;top:27px;width:165px;height:165px;transform:translateX(-50%);border-radius:50%;background:repeating-radial-gradient(circle,#111 0 4px,#29232d 5px 7px);box-shadow:0 15px 35px rgba(0,0,0,.45);animation:eggSpin 3s linear infinite}.egg-record div{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%);border:8px solid #e2799b;border-radius:50%;background:#f5d36f}.egg-eq{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:end;height:45px;gap:7px}.egg-eq i{width:9px;height:18px;border-radius:4px;background:#7de0d2;animation:eggEq .55s ease-in-out infinite alternate}.egg-eq i:nth-child(2),.egg-eq i:nth-child(6){height:38px;animation-delay:.2s}.egg-eq i:nth-child(3),.egg-eq i:nth-child(5){height:28px;animation-delay:.35s}.egg-eq i:nth-child(4){height:44px;animation-delay:.1s}.egg-notes{position:absolute;right:52px;top:48px;color:#ffd47c;font-size:25px;transform:rotate(12deg)}@keyframes eggSpin{to{transform:translateX(-50%) rotate(360deg)}}@keyframes eggEq{to{height:8px;opacity:.55}}
+
 /* 写实向色调分级：轻微提对比/饱和 + 镜头暗角（GTA 式电影感），UI 层不受影响 */
 #scene { filter: saturate(.92) contrast(1.075) brightness(.99); }
 #grade {
@@ -226,4 +267,5 @@ body {
   .hud-title { font-size: 13px; }
   .hud-sub { font-size: 11px; }
   .pill-btn { padding: 8px 10px; font-size: 12px; }
+  .egg-card{padding:18px 20px 22px}.egg-visual{height:220px;margin:-18px -20px 0}.egg-card h2{font-size:21px}.egg-card>p{font-size:13px}.egg-open-book{height:170px}.egg-open-book>div{padding:22px 15px}.egg-open-book b{font-size:11px;line-height:1.65}
 }

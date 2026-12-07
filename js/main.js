@@ -90,6 +90,25 @@
     if (!dom.album) return;
     dom.album.classList.remove('hidden');
   };
+  var EGG_VISUALS = {
+    morning: '<div class="egg-sun"></div><div class="egg-window"><span></span><span></span><span></span><span></span></div><div class="egg-photo"><img src="photos/couple.jpg" alt="" /></div>',
+    dress: '<div class="egg-sparkles">✦　·　✧　·　✦</div><div class="egg-gown"><i></i><b></b></div><div class="egg-swatches"><i></i><i></i><i></i><i></i></div>',
+    book: '<div class="egg-open-book"><div><span>写给宝贝</span><b>谢谢你走进我的生活，愿我们的每一章，都有笑声与拥抱。</b></div><div><span>下一章</span><b>一起看更多风景，一起把平凡的日子过成故事。</b></div></div>',
+    star: '<div class="egg-night"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><strong>宝贝<br>生日快乐</strong><div class="egg-moon"></div></div>',
+    candle: '<div class="egg-cake"><div class="egg-flames"><i></i><i></i><i></i></div><div class="egg-candles"><i></i><i></i><i></i></div><div class="egg-icing"></div><div class="egg-layer"></div><div class="egg-plate"></div></div>',
+    music: '<div class="egg-record"><div></div></div><div class="egg-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="egg-notes">♪　♫　♪</div>'
+  };
+  H.openEgg = function (kind, title, message) {
+    if (!dom.eggOverlay) return;
+    dom.eggVisual.innerHTML = EGG_VISUALS[kind] || EGG_VISUALS.candle;
+    dom.eggCard.className = 'egg-card egg-' + (EGG_VISUALS[kind] ? kind : 'candle');
+    dom.eggTitle.textContent = title;
+    dom.eggMessage.textContent = message;
+    dom.eggOverlay.classList.remove('hidden');
+  };
+  function closeEgg() {
+    if (dom.eggOverlay) dom.eggOverlay.classList.add('hidden');
+  }
 
   // ---------- 粒子 ----------
   function spawnParticle(pos, color, vy, life, size) {
@@ -740,6 +759,7 @@
         if (k.indexOf('arrow') === 0) e.preventDefault();
       }
       if (k === 'e') tryInteract();
+      if (k === 'escape') closeEgg();
     });
     window.addEventListener('keyup', function (e) { H.keys[e.key.toLowerCase()] = false; });
 
@@ -820,6 +840,11 @@
     if (dom.album) dom.album.addEventListener('click', function (e) {
       if (e.target === dom.album) dom.album.classList.add('hidden');
     });
+    if (dom.eggClose) dom.eggClose.addEventListener('click', closeEgg);
+    if (dom.eggX) dom.eggX.addEventListener('click', closeEgg);
+    if (dom.eggOverlay) dom.eggOverlay.addEventListener('click', function (e) {
+      if (e.target === dom.eggOverlay) closeEgg();
+    });
     dom.musicBtn.addEventListener('click', function () {
       H.state.musicOn = !H.state.musicOn;
       dom.musicBtn.textContent = H.state.musicOn ? '🔊 音乐' : '🔇 静音';
@@ -876,7 +901,9 @@
       musicBtn: $('musicBtn'), homeBtn: $('homeBtn'), riverBtn: $('riverBtn'), showBtn: $('showBtn'), levelBtn: $('levelBtn'),
       mobile: $('mobile-controls'), mobileInteract: $('mobileInteract'),
       photo: $('photo-overlay'), photoName: $('photo-name'), photoImg: $('photo-img'),
-      album: $('album-overlay'), albumClose: $('album-close')
+      album: $('album-overlay'), albumClose: $('album-close'),
+      eggOverlay: $('egg-overlay'), eggCard: $('egg-card'), eggVisual: $('egg-visual'),
+      eggTitle: $('egg-title'), eggMessage: $('egg-message'), eggClose: $('egg-close'), eggX: $('egg-x')
     };
 
     scene = new THREE.Scene();
@@ -965,6 +992,8 @@
     }
     if (/[?&]gift=1/.test(qs)) H.openGift();
     if (/[?&]album=1/.test(qs)) H.openAlbum();
+    var eggM = qs.match(/[?&]egg=(morning|dress|book|star|candle|music)/);
+    if (eggM) H.openEgg(eggM[1], '生日彩蛋预览', '每个房间都有一份真正可以看到的生日惊喜。');
     if (/[?&]show=1/.test(qs) && dom.showBtn) dom.showBtn.click();
     if (/[?&]upstairs=1/.test(qs)) H.switchFloor(1);
     snapCamera();

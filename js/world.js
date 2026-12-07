@@ -1714,20 +1714,21 @@
     H.box(upper, 7.65, 0.055, 0.055, METAL, 0, 0.84, -7.05, { noShadow: true });
 
     // 每个二层空间一个独立生日彩蛋。
-    function egg(x, z, color, label, message, notes) {
+    function egg(kind, x, z, color, label, title, message, notes) {
       var g = new THREE.Group(); g.position.set(x, 0.72, z); upper.add(g);
       var gem = H.mesh(new THREE.OctahedronGeometry(0.22, 0), H.mat(color, { emissive: color, emissiveIntensity: 0.42, roughness: 0.34 }), 0, 0, 0, g, false);
       H.cyl(g, 0.16, 0.22, 0.12, 0xb99a5e, 0, -0.24, 0, 12, { noShadow: true });
       H.addInteractable(gem, label, function () {
-        H.showToast(message);
+        if (H.openEgg) H.openEgg(kind, title, message);
+        else H.showToast(message);
         if (notes && H.playNotes) H.playNotes(notes, 0.16);
       }, new THREE.Vector3(x, Y + 0.72, z), 2.0);
     }
-    egg(-2.2, -3.95, 0xf28eab, '打开卧室的生日晨光盒', '枕边藏着一句：醒来的每一天，都要比昨天更幸福 💗', [523, 659, 784]);
-    egg(-2.0, 2.05, 0xc79bec, '试穿生日礼服', '衣帽间为宝贝准备了只属于今天的生日礼服 👗', [659, 784, 988]);
-    egg(2.2, -3.92, 0x7fb6e0, '翻开书房的秘密一页', '书页里写着：我们的下一章，也会一直有彼此 📖', [392, 523, 659]);
-    egg(0, 5.68, 0xffd36e, '用阳台望远镜找生日星', '找到了——今晚最亮的那颗星写着：宝贝生日快乐 ✨', [784, 988, 1175]);
-    egg(0.85, -5.95, 0x86c9a8, '点亮露台生日烛光', '露台烛光亮起，泰晤士河的晚风替我说：我爱你 🎂', [523, 659, 784, 1047]);
+    egg('morning', -2.2, -3.95, 0xf28eab, '打开卧室的生日晨光盒', '生日晨光盒', '醒来的每一天，都要比昨天更幸福。窗边还藏着属于我们的合影。', [523, 659, 784]);
+    egg('dress', -2.0, 2.05, 0xc79bec, '试穿生日礼服', '只属于今天的生日礼服', '衣帽间已经搭配好今晚的礼服与配色，等你穿上它去看泰晤士河的烟花。', [659, 784, 988]);
+    egg('book', 2.2, -3.92, 0x7fb6e0, '翻开书房的秘密一页', '写给我们的下一章', '这不是一句提示，而是一封可以翻开的信：未来的每一章，也会一直有彼此。', [392, 523, 659]);
+    egg('star', 0, 5.68, 0xffd36e, '用阳台望远镜找生日星', '阳台上的生日星', '今晚最亮的星已经连成一句话：宝贝，生日快乐。', [784, 988, 1175]);
+    egg('candle', 0.85, -5.95, 0x86c9a8, '点亮露台生日烛光', '泰晤士河畔的烛光', '三支蜡烛已经点亮。闭上眼许个愿，晚风和我都会替你把它好好珍藏。', [523, 659, 784, 1047]);
 
     // 一楼真正的楼梯入口与娱乐室彩蛋。
     H.buildingLevelContext = 0;
@@ -1739,7 +1740,8 @@
     var entertainment = new THREE.Group(); entertainment.position.set(4.7, 0.82, -1.25); H.floor.add(entertainment);
     var disco = H.mesh(new THREE.IcosahedronGeometry(0.26, 1), H.mat(0xd9e6f0, { metalness: 0.72, roughness: 0.18, emissive: 0x748aa2, emissiveIntensity: 0.25 }), 0, 0, 0, entertainment, false);
     H.addInteractable(disco, '启动娱乐室生日歌', function () {
-      H.showToast('娱乐室切到生日模式：钢琴、电影和歌都为宝贝准备好啦 🎤');
+      if (H.openEgg) H.openEgg('music', '娱乐室生日歌', '唱片已经转起来，灯光会跟着生日旋律跳动。钢琴、电影和歌都为宝贝准备好了。');
+      else H.showToast('娱乐室切到生日模式：钢琴、电影和歌都为宝贝准备好啦 🎤');
       if (H.playNotes) H.playNotes([392, 392, 440, 392, 523, 494], 0.18);
     }, new THREE.Vector3(4.7, 0.82, -1.25), 2.0);
   }
