@@ -5,14 +5,33 @@
   var H = window.HOUSE;
 
   var faceTexCache = {};
-  function faceTexture(src) {
+  function faceTexture(src, onReady, onError) {
     if (!src) return null;
-    if (faceTexCache[src]) return faceTexCache[src];
-    var t = new THREE.TextureLoader().load(src, function () { t.userData.ready = true; });
+    if (faceTexCache[src]) {
+      var cached = faceTexCache[src];
+      if (cached.userData.ready && onReady) setTimeout(onReady, 0);
+      else if (cached.userData.failed && onError) setTimeout(onError, 0);
+      else {
+        if (onReady) cached.userData.readyListeners.push(onReady);
+        if (onError) cached.userData.errorListeners.push(onError);
+      }
+      return cached;
+    }
+    var t = new THREE.TextureLoader().load(src, function () {
+      t.userData.ready = true;
+      t.userData.readyListeners.splice(0).forEach(function (fn) { fn(); });
+    }, undefined, function () {
+      t.userData.failed = true;
+      t.userData.errorListeners.splice(0).forEach(function (fn) { fn(); });
+    });
     t.encoding = THREE.sRGBEncoding;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.magFilter = THREE.LinearFilter;
-    t.userData = { ready: false, source: src };
+    t.userData = {
+      ready: false, failed: false, source: src,
+      readyListeners: onReady ? [onReady] : [],
+      errorListeners: onError ? [onError] : []
+    };
     faceTexCache[src] = t;
     return t;
   }
@@ -165,7 +184,21 @@
     var data = window.FACE_MESH_DATA;
     var points = data && data.faces && data.faces[o.faceKey];
     if (!points || !data.triangles) { buildGeoFace(face, o); return; }
-    var tex = faceTexture(o.facePhoto);
+    // 图片在 file:// 模式下经常被浏览器拦截。先建立一张完整的立体几何脸，
+    // 身份纹理成功后再切换；即使头像加载失败，也绝不会只剩后脑勺。
+    var fallbackFace = new THREE.Group();
+    face.add(fallbackFace);
+    buildGeoFace(fallbackFace, o);
+    var headMesh = null;
+    function showPhotoFace() {
+      fallbackFace.visible = false;
+      if (headMesh) headMesh.visible = true;
+    }
+    function showFallbackFace() {
+      fallbackFace.visible = true;
+      if (headMesh) headMesh.visible = false;
+    }
+    var tex = faceTexture(o.facePhoto, showPhotoFace, showFallbackFace);
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     points.forEach(function (p) {
       minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
@@ -201,8 +234,10 @@
     });
     var skullProfile = Object.assign({}, o.faceProfile || {}, { sculpted: false });
     part(face, skullGeometry(0.25, skullProfile), skinMat(o.skin), 0, 0.01, -0.045, true);
-    var headMesh = part(face, geo, mat, 0, 0, 0, true);
+    headMesh = part(face, geo, mat, 0, 0, 0, true);
     headMesh.name = 'landmark-face-mesh';
+    headMesh.visible = !!tex.userData.ready;
+    fallbackFace.visible = !tex.userData.ready;
     [-1, 1].forEach(function (s) {
       var ear = sph(face, 0.048, skinMat(o.skin), s * 0.252, -0.025, -0.018, 18, true);
       ear.scale.set(0.58, 1.02, 0.48);
@@ -527,7 +562,9 @@
     var face = new THREE.Group();
     face.scale.set(o.faceW || 1, o.faceH || 1, o.faceD || 1);
     head.add(face);
-    if (o.facePhoto) buildPhotoFace(face, o);
+    // file:// 会阻止头像纹理进入 WebGL。直接双击时使用完整立体五官，
+    // 通过本地服务器或线上地址打开时才使用身份头像纹理。
+    if (o.facePhoto && window.location.protocol !== 'file:') buildPhotoFace(face, o);
     else buildGeoFace(face, o);
     if (o.avatarFace) buildAvatarHairDepth(head, o);
     else buildHair(head, o);
