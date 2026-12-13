@@ -314,7 +314,7 @@
     chin.scale.set(fp.chinW || 0.82, 0.34, 0.42);
   }
 
-  // ---------- 头发：女友按参考图（黑色蓬松及肩短发 + 彩色发夹 + 头顶墨镜 + 耳圈） ----------
+  // ---------- 头发：圆润及肩短发 + 单侧细发夹 + 头顶墨镜 ----------
   function buildHair(head, o) {
     var hair = o.hair, hm = plain(hair, 0.95);
     function hs(r, x, y, z, seg, sx, sy, sz) {
@@ -323,17 +323,52 @@
       return m;
     }
     if (o.bobHair) {
-      // Q 版后脑体积与两侧及肩发束，发尾保持圆润，不做会穿出肩膀的尖锥。
-      hs(0.356, 0, 0.055, -0.105, 24, 1.0, 0.94, 1.0);
-      hs(0.342, 0, 0.235, -0.115, 22, 1.0, 0.54, 1.0);
+      // 后脑、发冠和后颈连成一个整体。旧版两侧用了纵向拉伸的大球，
+      // 正面看会像两块“肩甲”；这里改用贴着脸部轮廓的细弧形发束。
+      hs(0.356, 0, 0.055, -0.125, 26, 1.0, 0.96, 0.96);
+      hs(0.338, 0, 0.235, -0.115, 24, 1.0, 0.54, 0.96);
+      hs(0.245, 0, -0.205, -0.155, 20, 1.10, 1.15, 0.78);
+      function curvedLock(side, rear) {
+        // 前层发束略向脸侧包裹，后层负责厚度；都使用细管曲线而不是拉伸球体。
+        var z = rear ? -0.17 : 0.145;
+        var x = rear ? 0.245 : 0.278;
+        var curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * x, 0.13, z),
+          new THREE.Vector3(side * (x + 0.025), -0.03, z + 0.004),
+          new THREE.Vector3(side * (x + 0.010), -0.23, z - 0.006),
+          new THREE.Vector3(side * (x - 0.030), -0.42, z - 0.020)
+        ]);
+        var lock = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 18, rear ? 0.072 : 0.061, 9, false), hm
+        );
+        lock.castShadow = true;
+        head.add(lock);
+        hs(rear ? 0.074 : 0.063, side * (x - 0.030), -0.42, z - 0.020, 12, 0.92, 1.08, 0.86);
+      }
       [-1, 1].forEach(function (s) {
-        // 细长贴头的发束，末端外翻（不再是堆叠的圆球）
-        hs(0.126, s * 0.298, -0.24, -0.055, 14, 1.0, 2.5, 0.92).rotation.z = s * 0.06;
-        hs(0.118, s * 0.286, -0.60, -0.02, 12, 1.0, 1.1, 0.95).rotation.z = s * 0.10;
-        var tip = hs(0.10, s * 0.298, -0.69, -0.02, 12, 0.78, 1.45, 0.78);
-        tip.rotation.z = s * 0.20;
-        hs(0.17, s * 0.19, -0.30, -0.245, 12, 1.0, 1.75, 0.82);
+        curvedLock(s, true);
+        curvedLock(s, false);
       });
+      // 连续的中分弧形发际线。旧版两颗压扁球在额头上会像贴了两个圆团。
+      function fringe(points, radius) {
+        var f = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 14, radius, 9, false), hm
+        );
+        f.castShadow = true;
+        head.add(f);
+      }
+      fringe([
+        new THREE.Vector3(-0.278, 0.145, 0.245),
+        new THREE.Vector3(-0.205, 0.235, 0.305),
+        new THREE.Vector3(-0.090, 0.292, 0.322),
+        new THREE.Vector3(-0.018, 0.305, 0.316)
+      ], 0.047);
+      fringe([
+        new THREE.Vector3(0.018, 0.305, 0.316),
+        new THREE.Vector3(0.095, 0.292, 0.322),
+        new THREE.Vector3(0.205, 0.235, 0.305),
+        new THREE.Vector3(0.278, 0.145, 0.245)
+      ], 0.047);
       // 头顶墨镜（参考图标志）：架在头顶上方、镜腿向后，正面看是一条横向镜框
       var glasses = new THREE.Group();
       glasses.position.set(0, 0.405, 0.12);
@@ -349,20 +384,14 @@
         box(glasses, 0.022, 0.018, 0.20, frame, s * 0.196, 0.004, -0.095, false);
       });
       box(glasses, 0.05, 0.016, 0.02, frame, 0, 0.006, 0.012, false);
-      // 彩色小发夹：贴在脸壳两侧边缘之外，避免与照片里的发夹重叠
-      var clipColors = [0x6fb7d6, 0xe8899e, 0xf2c75c, 0x8fcf9a, 0xc59ae0];
-      [-1, 1].forEach(function (s) {
-        for (var i = 0; i < 3; i++) {
-          var c = box(head, 0.016, 0.07, 0.014, plain(clipColors[(i + (s > 0 ? 2 : 0)) % 5], 0.4, 0.3),
-            s * (0.305 + i * 0.008), 0.14 - i * 0.055, 0.295, false);
-          c.rotation.z = s * (0.22 + i * 0.08);
-        }
-      });
-      [-1, 1].forEach(function (s) {
-        var e = part(head, new THREE.TorusGeometry(0.035, 0.008, 6, 14),
-          plain(0xd8d8d2, 0.3, 0.75), s * 0.322, -0.075, 0.015, false);
-        e.rotation.y = Math.PI / 2;
-      });
+      // 只保留一枚贴在鬓角的横向小发夹。旧版两侧各三根竖条落在脸颊旁，
+      // 缩小后很像蓝白色“泪痕”。
+      var clip = box(head, 0.060, 0.015, 0.012, plain(0xd6b66f, 0.38, 0.55),
+        -0.278, 0.105, 0.282, false);
+      clip.rotation.z = -0.24;
+      var clip2 = box(head, 0.045, 0.010, 0.010, plain(0xf0d99a, 0.34, 0.42),
+        -0.268, 0.083, 0.284, false);
+      clip2.rotation.z = -0.24;
     } else if (o.longHair) {
       hs(0.355, 0, 0.19, -0.13, 20);
       hs(0.3, 0, -0.03, -0.2, 18);
@@ -470,11 +499,11 @@
 
     // ===== 躯干：曲面肩→腰→髋 =====
     var torso = part(upper, torsoGeometry(shoulder, waist, torsoD, 0.78), topMat, 0, 1.47, 0, true);
-    // 左右独立的三角肌体积，替代横跨胸口的“大圆筒肩”。
+    // 左右独立的三角肌只做轻微过渡，不再形成外翻的肩垫轮廓。
     [-1, 1].forEach(function (s) {
-      var deltoid = sph(upper, shoulder * 0.34, topMat,
-        s * shoulder * 0.91, 1.75, 0, 18, true);
-      deltoid.scale.set(0.90, 0.78, torsoD * 0.86);
+      var deltoid = sph(upper, shoulder * 0.27, topMat,
+        s * shoulder * 0.96, 1.73, 0, 18, true);
+      deltoid.scale.set(0.92, 0.72, torsoD * 0.78);
     });
     // 腰线 / 皮带
     cyl(body, waist * 1.05, waist * 1.05, 0.075, plain(0x2a2723, 0.7), 0, 1.045, 0, 18, false);
@@ -525,7 +554,8 @@
     // ===== 手臂：上臂 / 肘 / 前臂 / 袖口 / 手掌与手指 =====
     function makeArm(side) {
       var arm = new THREE.Group();
-      arm.position.set(side * (shoulder + 0.025), 1.75, 0);
+      // 给腋下留出清楚的负空间；旧版锚点太靠内，手臂会整条陷进躯干。
+      arm.position.set(side * (shoulder + 0.070), 1.72, 0);
       upper.add(arm);
       part(arm, limbGeometry(0.105, 0.09, 0.38, 0.07), topMat, 0, -0.19, 0, true);
       var elbow = new THREE.Group();
@@ -617,6 +647,13 @@
     if (mode === 'walk') u.gaitPhase += (dt || 0.016) * (4.15 + speed * 0.88);
     var ph = mode === 'walk' ? u.gaitPhase : t * 1.35;
     var s = Math.sin(ph), s2 = Math.sin(ph + Math.PI);
+    // 不同家具的坐垫高度不同。由坐垫高度反解大腿角度，让骨盆落在坐垫上、
+    // 小腿保持竖直、鞋底同时贴地，避免高沙发里只露出半截身体。
+    var seatHeight = u.seatHeight === undefined ? 0.58 : u.seatHeight;
+    var seatedHipY = seatHeight + 0.08;
+    var thighCos = H.clamp((seatedHipY - 0.586) / 0.46, 0.04, 0.84);
+    var seatedAngle = Math.acos(thighCos);
+    var seatedBodyY = seatedHipY - 1.02;
     set(u, 'bodySide', 0, k);
     set(u, 'headRoll', 0, k);
     set(u, 'upperYaw', 0, k);
@@ -637,7 +674,7 @@
       set(u, 'footLz', -s * 0.012, k); set(u, 'footRz', -s2 * 0.012, k);
       set(u, 'armL', -s * stride * 0.72 - 0.035, k); set(u, 'armR', s * stride * 0.72 - 0.035, k);
       set(u, 'armLy', s * 0.040, k); set(u, 'armRy', s2 * 0.040, k);
-      set(u, 'armLz', 0.082 + s * 0.014, k); set(u, 'armRz', -0.082 + s * 0.014, k);
+      set(u, 'armLz', -0.060 + s * 0.012, k); set(u, 'armRz', 0.060 + s * 0.012, k);
       set(u, 'elbowL', -0.27 - Math.max(0, s) * 0.12, k);
       set(u, 'elbowR', -0.27 - Math.max(0, -s) * 0.12, k);
       set(u, 'elbowLz', -0.018, k); set(u, 'elbowRz', 0.018, k);
@@ -650,15 +687,13 @@
       set(u, 'headX', -0.010, k); set(u, 'headYaw', -s * 0.030, k);
       set(u, 'headRoll', s * 0.012, k);
     } else if (mode === 'sit') {
-      // 大腿近水平、小腿垂直：髋落在 0.58m（沙发坐垫附近），鞋底正好贴地。
-      // headY 不再额外下沉，否则头会相对躯干「缩进去」两次。
-      set(u, 'hipL', -1.52, k); set(u, 'hipR', -1.52, k);
-      set(u, 'kneeL', 1.52, k); set(u, 'kneeR', 1.52, k);
+      set(u, 'hipL', -seatedAngle, k); set(u, 'hipR', -seatedAngle, k);
+      set(u, 'kneeL', seatedAngle, k); set(u, 'kneeR', seatedAngle, k);
       set(u, 'footL', 0.03, k); set(u, 'footR', 0.03, k);
       set(u, 'armL', -0.34, k); set(u, 'armR', -0.34, k);
-      set(u, 'armLz', 0.05, k); set(u, 'armRz', -0.05, k);
+      set(u, 'armLz', -0.045, k); set(u, 'armRz', 0.045, k);
       set(u, 'elbowL', -0.42, k); set(u, 'elbowR', -0.42, k);
-      set(u, 'bodyY', -0.442, k); set(u, 'bodyZ', 0, k); set(u, 'bodyX', 0.02, k);
+      set(u, 'bodyY', seatedBodyY, k); set(u, 'bodyZ', 0, k); set(u, 'bodyX', 0.02, k);
       set(u, 'bodyYaw', 0, k);
       set(u, 'headY', u.baseHeadY, k); set(u, 'headX', 0, k); set(u, 'headYaw', 0, k);
     } else if (mode === 'wave') {
@@ -698,13 +733,13 @@
       set(u, 'bodyX', 0.13, k); set(u, 'headY', u.baseHeadY, k);
       set(u, 'headX', 0.1, k); set(u, 'headYaw', 0, k);
     } else if (mode === 'read') {
-      set(u, 'hipL', -1.52, k); set(u, 'hipR', -1.52, k);
-      set(u, 'kneeL', 1.52, k); set(u, 'kneeR', 1.52, k);
+      set(u, 'hipL', -seatedAngle, k); set(u, 'hipR', -seatedAngle, k);
+      set(u, 'kneeL', seatedAngle, k); set(u, 'kneeR', seatedAngle, k);
       set(u, 'footL', 0.02, k); set(u, 'footR', 0.02, k);
       set(u, 'armL', -1.0, k); set(u, 'armR', -1.0, k);
       set(u, 'armLz', 0.2, k); set(u, 'armRz', -0.2, k);
       set(u, 'elbowL', -0.65, k); set(u, 'elbowR', -0.65, k);
-      set(u, 'bodyY', -0.442, k); set(u, 'bodyZ', 0, k); set(u, 'bodyX', 0.08, k);
+      set(u, 'bodyY', seatedBodyY, k); set(u, 'bodyZ', 0, k); set(u, 'bodyX', 0.08, k);
       set(u, 'bodyYaw', 0, k);
       set(u, 'headY', u.baseHeadY, k); set(u, 'headX', 0.26, k); set(u, 'headYaw', 0, k);
     } else if (mode === 'water') {
@@ -731,7 +766,7 @@
       set(u, 'armL', -0.055 + breathe * 0.022, k);
       set(u, 'armR', 0.045 - breathe * 0.022, k);
       set(u, 'armLy', weight * 0.018, k); set(u, 'armRy', -weight * 0.018, k);
-      set(u, 'armLz', 0.075 + weight * 0.018, k); set(u, 'armRz', -0.075 + weight * 0.018, k);
+      set(u, 'armLz', -0.062 + weight * 0.012, k); set(u, 'armRz', 0.062 + weight * 0.012, k);
       set(u, 'elbowL', -0.15, k); set(u, 'elbowR', -0.13, k);
       set(u, 'elbowLz', -0.025, k); set(u, 'elbowRz', 0.025, k);
       set(u, 'bodyY', breathe * 0.007, k);

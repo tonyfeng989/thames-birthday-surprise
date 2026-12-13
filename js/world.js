@@ -208,8 +208,11 @@
       leaf.position.x = -s * 0.79;
       hinge.add(leaf);
       wood(leaf, 1.58, 2.76, 0.10, 0, 1.38, 0, { noShadow: true });
-      H.box(leaf, 1.34, 2.50, 0.05, 0x6f8fa0, 0, 1.38, 0.06, {
-        noShadow: true, mat: { roughness: 0.14, metalness: 0.3, emissive: 0x27455c, emissiveIntensity: 0.1 }
+      H.box(leaf, 1.34, 2.50, 0.05, 0xa9c9d2, 0, 1.38, 0.06, {
+        noShadow: true, mat: {
+          roughness: 0.08, metalness: 0.12, transparent: true, opacity: 0.30,
+          depthWrite: false, emissive: 0x365c68, emissiveIntensity: 0.08
+        }
       });
       [-0.44, 0.44].forEach(function (u) { wood(leaf, 0.04, 2.50, 0.09, u, 1.38, 0.10, { noShadow: true }); });
       [-0.88, -0.29, 0.29, 0.88].forEach(function (v) { wood(leaf, 1.34, 0.04, 0.09, 0, 1.38 + v, 0.10, { noShadow: true }); });
@@ -501,8 +504,8 @@
     [-1.1, 1.1].forEach(function (x) { wood(sofa, 0.12, 0.28, 0.12, x, 0.14, 0.4, { noShadow: true }); });
     H.obstacle(-5.15, 1.55, 2.8, 1.2, 'furniture');
     H.addInteractable(sofa.children[0], '坐一会儿（小昊端来热茶）', function () {
-      // 坐下由 pose 把髋放到 0.58m、鞋底贴地；root 保持 y=0，不再靠抬高整个人来「坐」
-      H.sitDown({ x: -5.15, y: 0, z: 1.52, rotY: 0, exit: { x: -5.15, z: 2.95 } });
+      // 坐姿按实际坐垫高度反解髋、膝角度，骨盆在坐垫上且鞋底贴地。
+      H.sitDown({ x: -5.15, y: 0, z: 1.52, rotY: 0, seatHeight: 0.83, exit: { x: -5.15, z: 2.95 } });
       H.showToast(H.config.her + '，坐下来歇会儿吧 ☕（按方向键起身）');
       H.setBubble('沙发是你的专座，累了' + H.config.him + '来伺候 ❤️', 3.6);
     }, new THREE.Vector3(-5.15, 0, 1.55), 2.1);
@@ -544,8 +547,8 @@
       H.showToast(H.state.tvOn ? '放着你最爱的电影 🎬' : '电视关了');
     }, new THREE.Vector3(-5.4, 0, 4.2), 2.1);
 
-    // 壁炉移到客厅左侧墙边；旧位置正对大门，外看像门洞里残留的灰色杆架。
-    var fp = new THREE.Group(); fp.position.set(-6.25, 0, 2.0); fp.rotation.y = Math.PI / 2; H.floor.add(fp);
+    // 双面壁炉作为一楼中央偏左的视觉锚点，围合客厅但给正门—后门主通道留足宽度。
+    var fp = new THREE.Group(); fp.position.set(-1.75, 0, 1.25); fp.rotation.y = Math.PI / 2; H.floor.add(fp);
     var fireplaceBody = tex(fp, 1.02, 2.5, 1.7, 'plaster', 0, 1.25, 0, 2.2, 0xded2bd, 0.92);
     // 四角竖向石线脚、基座、壁炉架腰线
     [[-0.49, -0.83], [-0.49, 0.83], [0.49, -0.83], [0.49, 0.83]].forEach(function (c) {
@@ -598,12 +601,12 @@
       H.cone(H.fireplaceFire, 0.13, 0.44, 0xff7a3c, 0.14, 0.44, fz);
     });
     H.fireplaceFire.visible = false;
-    H.obstacle(-6.25, 2.0, 1.7, 1.02, 'furniture');
+    H.obstacle(-1.75, 1.25, 1.7, 1.02, 'furniture');
     H.addInteractable(fireplaceBody, '点燃壁炉', function () {
       H.state.fireOn = !H.state.fireOn;
       H.applyLighting();
       H.showToast(H.state.fireOn ? '壁炉暖起来了 🔥' : '壁炉熄了');
-    }, new THREE.Vector3(-5.65, 0, 2.0), 2.0);
+    }, new THREE.Vector3(-2.65, 0, 1.25), 2.0);
 
     // 书架
     wood(H.floor, 0.48, 2.1, 1.7, -6.55, 1.05, 0.7);
@@ -717,7 +720,7 @@
     areaRug(H.floor, 4.7, 3.55, -3.6, -2.45);
 
     // 可躺的软包贵妃椅，面向影音墙。
-    var chaise = new THREE.Group(); chaise.position.set(-5.05, 0, -2.35); H.floor.add(chaise);
+    var chaise = new THREE.Group(); chaise.position.set(-5.05, 0, -2.35); chaise.rotation.y = Math.PI; H.floor.add(chaise);
     cloth(chaise, 1.28, 0.34, 2.05, 0, 0.42, 0);
     cloth(chaise, 1.20, 0.18, 1.75, 0, 0.67, 0.13, { noShadow: true });
     var back = cloth(chaise, 1.28, 0.94, 0.24, 0, 0.93, -0.90);
@@ -730,7 +733,7 @@
     cushion.rotation.x = -0.10;
     H.obstacle(-5.05, -2.35, 1.42, 2.18, 'furniture');
     H.addInteractable(chaise.children[0], '躺进贵妃椅看一会儿电影', function () {
-      H.sitDown({ x: -5.05, y: 0, z: -2.30, rotY: Math.PI, exit: { x: -3.95, z: -1.45 } });
+      H.sitDown({ x: -5.05, y: 0, z: -2.30, rotY: Math.PI, seatHeight: 0.78, exit: { x: -3.95, z: -1.45 } });
       H.showToast('靠背刚刚好，电影和零食也准备好了 🍿（按方向键起身）');
     }, new THREE.Vector3(-4.45, 0, -2.15), 2.25);
 
@@ -796,7 +799,7 @@
     H.box(desk, 0.74, 0.05, 0.52, 0x303b42, 0, 0.89, -0.1, { noShadow: true });
     H.box(desk, 0.66, 0.4, 0.03, 0x607d8b, 0, 1.11, -0.33, { noShadow: true });
     wood(H.floor, 0.55, 0.09, 0.55, 3.0, 0.45, -2.35);
-    wood(H.floor, 0.55, 0.58, 0.09, 3.0, 0.76, -2.6);
+    wood(H.floor, 0.55, 0.58, 0.09, 3.0, 0.76, -2.10);
     wood(H.floor, 0.58, 2.2, 1.8, 6.4, 1.1, -2.6);
     H.obstacle(6.4, -2.6, 0.58, 1.8, 'furniture');
     for (var i = 0; i < 14; i++) {
@@ -930,8 +933,8 @@
     }
     brick(H.outside, 40, 0.66, 0.72, 0, -0.08, -14.82, { noShadow: true });
     marble(H.outside, 40, 0.12, 0.82, 0, 0.3, -14.82, { noShadow: true });
-    H.bench(3.2, -12.7, 0);
-    H.bench(-3.4, -12.7, 0);
+    var sitBench = H.bench(3.2, -12.7, Math.PI);
+    H.bench(-3.4, -12.7, Math.PI);
     for (var r = -7; r <= 7; r += 1.4) {
       H.cyl(H.outside, 0.045, 0.045, 0.78, METAL, r, 0.28, -14.42, 8, { noShadow: true });
     }
@@ -964,9 +967,9 @@
       if (Math.abs(rx) < 2) continue;
       H.cyl(H.outside, 0.018, 0.03, 0.7 + Math.random() * 0.55, 0x8fa873, rx, 0.16, rz, 5, { noShadow: true });
     }
-    H.addInteractable(H.benchSeat, '坐看泰晤士河', function () {
+    H.addInteractable(sitBench.children[0], '坐看泰晤士河', function () {
       // 坐在椅面上、面朝河；按方向键即起身
-      H.sitDown({ x: 3.2, y: 0, z: -12.7, rotY: 0, exit: { x: 3.2, z: -11.75 } });
+      H.sitDown({ x: 3.2, y: 0, z: -12.7, rotY: Math.PI, seatHeight: 0.58, exit: { x: 3.2, z: -11.75 } });
       H.showToast('河水缓缓流过，伦敦就在眼前 🌊（按方向键起身）');
       H.setBubble('陪你坐一会儿，什么都不用想 ❤️', 4);
     }, new THREE.Vector3(3.2, 0, -12.7), 2.2);

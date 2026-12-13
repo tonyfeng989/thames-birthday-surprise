@@ -12,9 +12,9 @@
   // 真实座位坐标：先寻路走到座位前的安全点，再平滑落座到坐垫上，
   // 避免「站在沙发前面却摆出坐姿」造成的穿模/悬空感
   var NPC_SEATS = {
-    tv:    { x: -5.1, z: 1.62,  rotY: 0 },
-    read:  { x: 3.0,  z: -2.35, rotY: Math.PI },
-    bench: { x: 3.2,  z: -12.7, rotY: Math.PI }
+    tv:    { x: -5.1, z: 1.52,  rotY: 0,       seatHeight: 0.83 },
+    read:  { x: 3.0,  z: -2.35, rotY: Math.PI, seatHeight: 0.52 },
+    bench: { x: 3.2,  z: -12.7, rotY: Math.PI, seatHeight: 0.58 }
   };
   var npcPath = [], npcPathIndex = 0;
   var npcIndex = 0;
@@ -289,6 +289,7 @@
   var sitSeat = null;
   H.sitDown = function (seat) {
     sitSeat = seat;
+    H.player.userData.seatHeight = seat.seatHeight === undefined ? 0.58 : seat.seatHeight;
     H.player.position.set(seat.x, seat.y || 0, seat.z);
     H.player.rotation.y = seat.rotY || 0;
   };
@@ -297,8 +298,12 @@
     var ex = sitSeat.exit || { x: sitSeat.x, z: sitSeat.z + 1 };
     H.player.position.copy(H.findSafeSpot(ex.x, ex.z));
     sitSeat = null;
+    delete H.player.userData.seatHeight;
   };
-  H.clearSit = function () { sitSeat = null; };
+  H.clearSit = function () {
+    sitSeat = null;
+    if (H.player && H.player.userData) delete H.player.userData.seatHeight;
+  };
 
   H.switchFloor = function (level) {
     if (!H.player) return;
@@ -524,11 +529,12 @@
       // 落座：从座位前的安全点平滑滑入真实坐垫（此段不再做碰撞判定）
       var seat = NPC_SEATS[key];
       if (seat) {
+        H.npc.userData.seatHeight = seat.seatHeight;
         var sk = Math.min(1, dt * 3.2);
         H.npc.position.x += (seat.x - H.npc.position.x) * sk;
         H.npc.position.z += (seat.z - H.npc.position.z) * sk;
         H.npc.rotation.y = seat.rotY;
-      }
+      } else delete H.npc.userData.seatHeight;
       // 坐姿由 H.pose 把髋放到坐垫高度、鞋底贴地完成；root 始终贴地
       H.npc.position.y = 0;
       H.npc.userData.motionSpeed = 0;
@@ -664,7 +670,10 @@
       });
     }
     drive(H.frontDoors, closeToDoor(5.16, 3.2));
-    drive(H.backDoors, closeToDoor(-5.12, 3.5));
+    // 从正门和室内看向河边时，后方双扇门保持敞开，保留贯通的景深。
+    // 旧版远离后门就自动关闭，加上不透明玻璃后会像门厅尽头凭空多出一堵灰墙。
+    var sightlineOpen = H.state.lastZone === 'front' || H.state.lastZone === 'inside';
+    drive(H.backDoors, sightlineOpen || closeToDoor(-5.12, 3.5));
   }
   function updateEffects(dt) {
     updateDoors(dt);
@@ -1033,7 +1042,7 @@
       scene.add(fill);
     });
     H.fireLight = new THREE.PointLight(0xff8a3d, 0, 6);
-    H.fireLight.position.set(-5.65, 0.7, 2.0);
+    H.fireLight.position.set(-2.65, 0.7, 1.25);
     scene.add(H.fireLight);
 
     H.buildWorld(scene);
