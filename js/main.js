@@ -69,6 +69,64 @@
     '艾玛': 'photos/ai-emma.jpg',
     '彭于晏': 'photos/ai-eddie.jpg'
   };
+  var MEMORY_CAPTIONS = [
+    '故事从一张照片开始', '走过的路，都有彼此', '把风景收藏，也把笑容收藏',
+    '伦敦的风吹过塔桥', '泰晤士河边的合影', '城市很大，同行的人刚刚好',
+    '每一次出发都有新的故事', '把晴天与花一起留住', '一起看世界的样子',
+    '阳光、花与短发', '把海风带回家', '海面发亮的午后',
+    '晚霞落在海边', '在人海里留下我们的合影', '热闹里也有属于我们的安静',
+    '把欢呼声也放进相册', '山与风都记得', '愿望会在旅途中慢慢实现'
+  ];
+  var MEMORY_PHOTOS = MEMORY_CAPTIONS.map(function (caption, i) {
+    return {
+      src: 'photos/memories/memory-' + String(i + 1).padStart(2, '0') + '.jpg',
+      caption: caption
+    };
+  });
+  var albumIndex = 0;
+
+  function initAlbum() {
+    if (!dom.albumThumbs || dom.albumThumbs.children.length) return;
+    MEMORY_PHOTOS.forEach(function (memory, i) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'album-thumb';
+      button.setAttribute('aria-label', '打开第 ' + (i + 1) + ' 张照片');
+      var image = document.createElement('img');
+      image.src = memory.src;
+      image.alt = '';
+      image.loading = 'lazy';
+      button.appendChild(image);
+      button.addEventListener('click', function () {
+        albumIndex = i;
+        renderAlbum();
+      });
+      dom.albumThumbs.appendChild(button);
+    });
+  }
+  function renderAlbum() {
+    if (!dom.albumPhoto) return;
+    var memory = MEMORY_PHOTOS[albumIndex];
+    dom.albumPhoto.src = memory.src;
+    dom.albumPhoto.alt = '我们的回忆，第 ' + (albumIndex + 1) + ' 张';
+    dom.albumCaption.textContent = memory.caption;
+    dom.albumCounter.textContent = (albumIndex + 1) + ' / ' + MEMORY_PHOTOS.length;
+    Array.prototype.forEach.call(dom.albumThumbs.children, function (thumb, i) {
+      thumb.classList.toggle('active', i === albumIndex);
+      thumb.setAttribute('aria-current', i === albumIndex ? 'true' : 'false');
+    });
+    var active = dom.albumThumbs.children[albumIndex];
+    if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+    var preload = new Image();
+    preload.src = MEMORY_PHOTOS[(albumIndex + 1) % MEMORY_PHOTOS.length].src;
+  }
+  function stepAlbum(delta) {
+    albumIndex = (albumIndex + delta + MEMORY_PHOTOS.length) % MEMORY_PHOTOS.length;
+    renderAlbum();
+  }
+  function closeAlbum() {
+    if (dom.album) dom.album.classList.add('hidden');
+  }
   H.takePhoto = function (name) {
     if (!dom.photo) return;
     dom.photoName.textContent = name;
@@ -86,8 +144,11 @@
     }, 2600);
     if (audioCtx) tone(FREQ.C6, audioCtx.currentTime + 0.02, 0.09, 0.09);
   };
-  H.openAlbum = function () {
+  H.openAlbum = function (startIndex) {
     if (!dom.album) return;
+    initAlbum();
+    albumIndex = Math.max(0, Math.min(MEMORY_PHOTOS.length - 1, Number(startIndex) || 0));
+    renderAlbum();
     dom.album.classList.remove('hidden');
   };
   var EGG_VISUALS = {
@@ -754,6 +815,12 @@
     });
     window.addEventListener('keydown', function (e) {
       var k = e.key.toLowerCase();
+      if (dom.album && !dom.album.classList.contains('hidden')) {
+        if (k === 'arrowleft') { stepAlbum(-1); e.preventDefault(); }
+        else if (k === 'arrowright') { stepAlbum(1); e.preventDefault(); }
+        else if (k === 'escape') closeAlbum();
+        return;
+      }
       if (['w', 'a', 's', 'd', 'q', 'r', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].indexOf(k) >= 0) {
         H.keys[k] = true;
         if (k.indexOf('arrow') === 0) e.preventDefault();
@@ -836,9 +903,12 @@
     });
 
     dom.giftClose.addEventListener('click', function () { dom.giftOverlay.classList.add('hidden'); });
-    if (dom.albumClose) dom.albumClose.addEventListener('click', function () { dom.album.classList.add('hidden'); });
+    if (dom.albumClose) dom.albumClose.addEventListener('click', closeAlbum);
+    if (dom.albumX) dom.albumX.addEventListener('click', closeAlbum);
+    if (dom.albumPrev) dom.albumPrev.addEventListener('click', function () { stepAlbum(-1); });
+    if (dom.albumNext) dom.albumNext.addEventListener('click', function () { stepAlbum(1); });
     if (dom.album) dom.album.addEventListener('click', function (e) {
-      if (e.target === dom.album) dom.album.classList.add('hidden');
+      if (e.target === dom.album) closeAlbum();
     });
     if (dom.eggClose) dom.eggClose.addEventListener('click', closeEgg);
     if (dom.eggX) dom.eggX.addEventListener('click', closeEgg);
@@ -901,7 +971,9 @@
       musicBtn: $('musicBtn'), homeBtn: $('homeBtn'), riverBtn: $('riverBtn'), showBtn: $('showBtn'), levelBtn: $('levelBtn'),
       mobile: $('mobile-controls'), mobileInteract: $('mobileInteract'),
       photo: $('photo-overlay'), photoName: $('photo-name'), photoImg: $('photo-img'),
-      album: $('album-overlay'), albumClose: $('album-close'),
+      album: $('album-overlay'), albumClose: $('album-close'), albumX: $('album-x'),
+      albumPrev: $('album-prev'), albumNext: $('album-next'), albumPhoto: $('album-photo'),
+      albumCaption: $('album-caption'), albumCounter: $('album-counter'), albumThumbs: $('album-thumbs'),
       eggOverlay: $('egg-overlay'), eggCard: $('egg-card'), eggVisual: $('egg-visual'),
       eggTitle: $('egg-title'), eggMessage: $('egg-message'), eggClose: $('egg-close'), eggX: $('egg-x')
     };
@@ -947,9 +1019,9 @@
     scene.add(sun);
     H.sun = sun;
 
-    // 床头灯光源对齐灯泡位置（旧版悬在灯罩上方 0.8m、半径 9m，开关会让整屋忽明忽暗）
+    // 一楼休闲区落地灯光源与实体灯罩对齐，照明范围只覆盖这一角。
     H.lampLight = new THREE.PointLight(0xffcf8a, 0.62, 5.5);
-    H.lampLight.position.set(-2.7, 1.12, -4.25);
+    H.lampLight.position.set(-2.15, 1.42, -4.05);
     scene.add(H.lampLight);
     var kitchenLight = new THREE.PointLight(0xfff0cc, 0.4, 10);
     kitchenLight.position.set(3.5, 2.7, 2.5);

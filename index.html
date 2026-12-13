@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>泰晤士河畔的小家 · 生日惊喜</title>
 <link rel="icon" href="data:," />
-<link rel="stylesheet" href="style.css?v=20261212-1" />
+<link rel="stylesheet" href="style.css?v=20261213-1" />
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -85,13 +85,27 @@
   </div>
 </div>
 
-<!-- 家里的合影相册 -->
-<div id="album-overlay" class="hidden">
+<!-- 卧室桌上的回忆相册：实体相册和家中相框都会打开到对应页 -->
+<div id="album-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="album-title">
   <div class="album-card">
-    <div class="album-tape">💗</div>
-    <img src="photos/couple.jpg" alt="我们的合影" />
-    <div class="album-caption">我们的故事 · 从这一天开始</div>
-    <button id="album-close" class="start-btn small">收好照片</button>
+    <button id="album-x" class="album-x" aria-label="关闭相册">×</button>
+    <div class="album-heading">
+      <div>
+        <span class="album-kicker">OUR LITTLE ARCHIVE</span>
+        <h2 id="album-title">我们一起走过的地方</h2>
+      </div>
+      <span id="album-counter" class="album-counter">1 / 18</span>
+    </div>
+    <div class="album-stage">
+      <button id="album-prev" class="album-nav album-prev" aria-label="上一张照片">上一张</button>
+      <figure class="album-page">
+        <img id="album-photo" src="photos/memories/memory-01.jpg" alt="我们的回忆，第 1 张" />
+        <figcaption id="album-caption">那些一起走过的日子 · 第一页</figcaption>
+      </figure>
+      <button id="album-next" class="album-nav album-next" aria-label="下一张照片">下一张</button>
+    </div>
+    <div id="album-thumbs" class="album-thumbs" aria-label="相册缩略图"></div>
+    <button id="album-close" class="start-btn small">合上相册</button>
   </div>
 </div>
 
@@ -121,11 +135,10 @@
 <script src="lib/three.min.js?v=20261207-4"></script>
 <script src="js/core.js?v=20261207-4"></script>
 <script src="js/materials.js?v=20261207-4"></script>
-<script src="js/face-landmarks.js?v=20261207-4"></script>
-<script src="js/people.js?v=20261207-5"></script>
+<script src="js/people.js?v=20261213-1"></script>
 <script src="js/couple-photo.js?v=20261207-4"></script>
-<script src="js/world.js?v=20261207-4"></script>
+<script src="js/world.js?v=20261213-1"></script>
 <script src="js/sky-show.js?v=20261207-4"></script>
-<script src="js/main.js?v=20261207-4"></script>
+<script src="js/main.js?v=20261213-1"></script>
 </body>
 </html>
